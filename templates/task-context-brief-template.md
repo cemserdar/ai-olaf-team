@@ -62,7 +62,7 @@ Bu görevin başlaması için tamamlanmış olması gereken ön koşul görevler
 <!-- updated: {{CREATED_AT}} -->
 
 Bu görev sırasında geçerli olan DNA ve proje yetenekleri:
-1. `base-agents/{{AGENT_DNA_FILE}}`
+1. `.olaf/base-agents/{{AGENT_DNA_FILE}}`
 2. `.olaf/learned-skills/{{AGENT_SKILL_FILE}}`
 
 ---
@@ -82,6 +82,6 @@ Bu görev sırasında geçerli olan DNA ve proje yetenekleri:
 
 Görev tamamlandığında:
 1. Değiştirilen dosyaları doğrula.
-2. `.olaf/outputs/{{TASK_ID}}-output.md` dosyasını `templates/task-output-template.md` şablonuna göre eksiksiz doldur.
+2. `.olaf/outputs/{{TASK_ID}}-output.md` dosyasını `.olaf/templates/task-output-template.md` şablonuna göre eksiksiz doldur.
 3. Kendi yetenek dosyanı (`.olaf/learned-skills/{{AGENT_SKILL_FILE}}`) güncelle.
 4. `@pm`'e işin tamamlandığını bildir ve teslim et.

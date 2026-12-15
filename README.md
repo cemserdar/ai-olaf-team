@@ -7,6 +7,43 @@
 
 > **"Tek bir terminal komutuyla (`olaf-init`) istediğiniz herhangi bir projeye bağlanan; mimarisini inceleyip kendi kurallarını kendisi yazan ve masaüstü/laptop bilgisayarlarınız arasında GitHub üzerinden kusursuz senkronize olan profesyonel AI yazılım takımı."**
 
+## ⚡ Tek Komutla Kurulum
+
+Projenizin klasöründe tek satır çalıştırın. Komut merkezi repoyu `~/ai-olaf-team` klasörüne indirir (varsa günceller), `olaf-init`, `olaf-update` ve `olaf-status` komutlarını kurar ve bir git projesinin içindeyseniz Olaf'ı o projeye kurar. Aynı satırı tekrar çalıştırmak her şeyi günceller.
+
+**Linux / macOS / Git Bash:**
+```bash
+curl -fsSL https://raw.githubusercontent.com/cemserdar/ai-olaf-team/main/install.sh | bash
+```
+
+**Windows (PowerShell):**
+```powershell
+irm https://raw.githubusercontent.com/cemserdar/ai-olaf-team/main/install.ps1 | iex
+```
+
+Seçenek vermek isterseniz (profil, IDE köprüleri):
+```bash
+curl -fsSL https://raw.githubusercontent.com/cemserdar/ai-olaf-team/main/install.sh | bash -s -- --profile web --ide agents,claude
+```
+```powershell
+$env:OLAF_ARGS = "--profile web --ide agents,claude"; irm https://raw.githubusercontent.com/cemserdar/ai-olaf-team/main/install.ps1 | iex
+```
+
+Gereken tek şey `git`. Sadece komutları kurup projeye dokunmamak için bash'te `--no-init`, PowerShell'de `$env:OLAF_NO_INIT = "1"` kullanın. Elle kurulum adımları aşağıda, 3. bölümde.
+
+### 🧭 Komut Özeti
+
+| Komut | Ne yapar? | Ayrıntı |
+|---|---|---|
+| `olaf-init` | Projeye kurar: her şey `.olaf/` içinde, kökte yalnızca `AGENTS.md` | [Tek klasör düzeni](#-projede-ne-olu%C5%9Fur-tek-klas%C3%B6r-kurulumu) |
+| `olaf-init --profile web` | Yalnızca gereken ajanları kurar (`full`, `web`, `mobile`, `backend`, `minimal`) | [Profiller](#-profiller-yaln%C4%B1zca-gereken-ajanlar%C4%B1-kurun) |
+| `olaf-init --ide agents,claude,skills` | IDE köprüleri: Claude Code alt ajanları ve slash komutları, SKILL.md, Gemini, Copilot... | [`--ide` seçenekleri](#-projede-ne-olu%C5%9Fur-tek-klas%C3%B6r-kurulumu) |
+| `olaf-update --pull` | Merkezi repoyu çeker ve projeyi kayıtlı seçimlerle günceller | [Güncelleme](#4-ad%C4%B1m-halihaz%C4%B1rda-olaf-kullanan-projeleri-g%C3%BCncelleme-olaf-update) |
+| `olaf-update --add legal` / `--remove realtime` | Ajan ekler veya çıkarır (hafıza silinmez) | [Profiller](#-profiller-yaln%C4%B1zca-gereken-ajanlar%C4%B1-kurun) |
+| `olaf-status` | Sürüm, güncelleme var mı, profil, model katmanları, elle değişen dosyalar | [Güncelleme](#4-ad%C4%B1m-halihaz%C4%B1rda-olaf-kullanan-projeleri-g%C3%BCncelleme-olaf-update) |
+| `.olaf/config` → `model.docs=large` | Ajanın model katmanını değiştirir (`small`, `medium`, `large`, `inherit`) | [Model katmanı](#-ajan-ba%C5%9F%C4%B1na-model-katman%C4%B1) |
+| `.olaf/custom/<ajan>.md` | Ajana kalıcı ek talimat; güncellemede hiç dokunulmaz | [Güncelleme](#4-ad%C4%B1m-halihaz%C4%B1rda-olaf-kullanan-projeleri-g%C3%BCncelleme-olaf-update) |
+
 ---
 
 ## 📑 İÇİNDEKİLER
@@ -80,6 +117,8 @@ Geleneksel AI prompt sistemlerinin en büyük sorunu şudur: Her projede aynı g
 
 ## 💻 3. İLK KURULUM VE GITHUB SENKRONİZASYONU (MASAÜSTÜ & LAPTOP)
 
+> Kısa yol: her bilgisayarda yukarıdaki [tek komutla kurulum](#-tek-komutla-kurulum) satırını çalıştırmanız yeterli. Bu bölüm adımları elle yapmak veya kendi fork'unuzu kullanmak isteyenler içindir.
+
 Takımınızı bir kere kurduktan sonra hem masaüstü hem laptop bilgisayarınızda aynı güncel versiyonu kullanabilirsiniz.
 
 ### 1. Adım: Ana Bilgisayarınızda (Örn: Masaüstü) Repoyu Hazırlayın ve GitHub'a Yükleyin
@@ -149,20 +188,99 @@ cd ai-olaf-team && .\install-windows.bat
 
 Merkezi repoda (`ai-olaf-team`) bir ajanın DNA'sına yeni bir yetenek eklediğinizde (örneğin `@security` 20 Tehditli LLM Guardrail Çerçevesi), yeni slash komutları eklediğinizde veya kural dosyalarını güncellediğinizde:
 
-1. **Merkezi Repoyu Güncelleyin:**
-   ```bash
-   cd ~/ai-olaf-team
-   git pull origin main
-   ```
-2. **Hedef Proje Klasörüne Gidin ve Güncelleyin:**
-   ```bash
-   cd ~/Projelerim/eticaret-backend
-   olaf-update   # veya doğrudan: olaf-init
-   ```
+```bash
+cd ~/Projelerim/eticaret-backend
+olaf-status          # kurulu sürüm, güncelleme var mı, profil, model katmanları, elle değişen dosyalar
+olaf-status --fetch  # merkezi reponun GitHub'daki son hâliyle de karşılaştır
+olaf-update --pull   # merkezi repoyu çek (git pull --ff-only) ve projeyi güncelle
+olaf-update          # yalnızca projeyi merkezi repodaki mevcut sürüme eşitle
+```
+
+Merkezi reponun sürümü `VERSION` dosyasındadır; her projeye kurulan sürüm `.olaf/version` dosyasına yazılır. `olaf-update`, `.olaf/config` içindeki seçimlerinizi (IDE köprüleri, profil, ajanlar, model katmanları) aynen kullanır.
 
 **🛡️ Akıllı ve Güvenli Güncelleme Garantisi:**
-- ✅ **Yenilenenler:** `.olaf/base-agents/` (Ajan çekirdek DNA'ları), `.agent/workflows/` (Tüm slash iş akışları), `AGENTS.md` ve `GEMINI.md` gibi IDE köprü kuralları son sürüme yükseltilir.
+- ✅ **Yenilenenler:** `.olaf/OLAF.md` (ana protokol), `.olaf/base-agents/` (Ajan çekirdek DNA'ları), `.olaf/workflows/` (Tüm slash iş akışları) ve seçtiğiniz IDE köprüleri son sürüme yükseltilir.
+- 🧹 **Eski sürümden geçiş:** Eski sürümün proje köküne dağıttığı `GEMINI.md`, `.cursorrules`, `.clinerules`, `.idx/`, `.gemini/`, `.github/copilot-instructions.md`, `.agent/workflows/` kopyaları ve projenin `.gitignore` dosyasına eklenen Olaf bloğu otomatik temizlenir. Yalnızca Olaf'ın oluşturduğu dosyalar silinir; sizin kendi dosyalarınıza dokunulmaz.
+- 💾 **Elle yaptığınız değişiklikler kaybolmaz:** Kurulumda her Olaf dosyasının özeti `.olaf/manifest.sha256` dosyasına yazılır. Bir ajan DNA'sını veya iş akışını elle değiştirdiyseniz `olaf-update` onu üzerine yazmadan önce `.olaf/custom/backup/<tarih>/` altına yedekler ve sizi uyarır. Kalıcı ekler için ajan dosyasını değil `.olaf/custom/<ajan>.md` dosyasını kullanın (ör. `.olaf/custom/backend.md`); ajan çağrılınca bu dosya da okunur ve güncelleme ona hiç dokunmaz.
 - 🔒 **Kesinlikle Korunanlar:** Projenizin o ana kadar edindiği özel dinamik hafıza (`.olaf/learned-skills/`), aktif sprint panonuz (`.olaf/memory/active-sprint.md`) ve projenizin mimari beyni (`.olaf/memory/project-brain.md`) **asla ezilmez, silinmez veya sıfırlanmaz.** Projenizin geçmiş tecrübesi korunurken ekibin mesleki bilgisi güncellenir!
+
+### 📦 Projede Ne Oluşur? (Tek Klasör Kurulumu)
+
+`olaf-init` her şeyi tek bir klasöre, `.olaf/` altına kurar. Proje kökünde varsayılan olarak yalnızca küçük bir `AGENTS.md` yönlendirmesi oluşur (6 satır; "kurallar `.olaf/OLAF.md` içinde" der). Antigravity, Cursor, GitHub Copilot, Cline ve Codex bu dosyayı otomatik okur.
+
+```text
+proje/
+├── AGENTS.md            # 6 satırlık yönlendirme (varsayılan tek kök dosya)
+└── .olaf/               # AI Olaf Team'in TAMAMI
+    ├── OLAF.md          # Ana orkestrasyon protokolü (tek kaynak)
+    ├── base-agents/     # 16 ajanın DNA'sı
+    ├── learned-skills/  # Projeye özel öğrenilmiş hafıza (güncellemede korunur)
+    ├── memory/          # project-brain.md, active-sprint.md (güncellemede korunur)
+    ├── workflows/       # /pm, /olaf-train, /report ... iş akışları
+    ├── templates/  contexts/  outputs/  scripts/
+    ├── agents.tsv       # Kurulu ajanlar ve model katmanları
+    ├── custom/          # Kalıcı ajan ekleriniz + güncelleme yedekleri (güncellemede korunur)
+    ├── config           # IDE köprüleri, profil, ajanlar, model.<ajan> ayarları (olaf-update aynısını kullanır)
+    ├── version          # Kurulu Olaf sürümü
+    ├── manifest.sha256  # Olaf dosyalarının özeti (elle değişiklikleri yakalamak için)
+    ├── managed-paths    # Olaf'ın proje kökünde oluşturduğu dosyaların listesi
+    └── .gitignore       # "*" — klasör kendini git'ten gizler
+```
+
+Ek IDE köprüleri isteğe bağlıdır ve `--ide` ile seçilir (Windows'ta `-Ide` de olur):
+
+| `--ide` değeri | Oluşan dosya | Ne işe yarar? |
+|---|---|---|
+| `agents` (varsayılan) | `AGENTS.md` | Antigravity, Cursor, Copilot, Cline, Codex okur |
+| `antigravity` | `.agents/workflows/*.md` | Antigravity'de `/pm`, `/olaf-train` gibi komutların menüde görünmesi (her biri `.olaf/workflows/` dosyasına yönlendiren 6 satırlık dosya) |
+| `claude` | `CLAUDE.md`, `.claude/agents/olaf-*.md`, `.claude/skills/<komut>/SKILL.md` | Claude Code: her ajan kendi model katmanıyla gerçek bir alt ajan olur (`olaf-docs` → haiku, `olaf-architect` → opus), `/pm` gibi komutlar yerel slash komutu olur |
+| `skills` | `.agents/skills/<komut>/SKILL.md` | Agent Skills standardını okuyan araçlar (Codex vb.): `/pm`, `/olaf-train` gibi komutlar ihtiyaç anında yüklenir |
+| `gemini` | `GEMINI.md` | Gemini CLI / Gemini Code Assist |
+| `copilot` | `.github/copilot-instructions.md` | AGENTS.md'yi okumayan eski Copilot sürümleri |
+| `vscode` | `.vscode/tasks.json` | VS Code'da "Olaf Team: Projeyi Tara ve Güncelle" görevi |
+| `all` / `none` | hepsi / hiçbiri | `none` ile proje kökünde hiçbir dosya oluşmaz |
+
+```bash
+olaf-init                              # yalnızca .olaf/ + AGENTS.md
+olaf-init --ide agents,antigravity     # Antigravity slash komutlarıyla birlikte
+olaf-init --ide none                   # proje köküne hiç dokunma
+olaf-init --ide agents,claude          # Claude Code alt ajanları ve slash komutlarıyla birlikte
+```
+
+Yerel formattaki dosyalar (`.claude/`, `.agents/skills/`) yalnızca birkaç satırlık yönlendirmelerdir; asıl içerik `.olaf/` içinde kalır, git dışında tutulur ve `--ide` seçiminden çıkarıldığında silinir. Kendi yazdığınız skill ve alt ajan dosyalarına dokunulmaz. Not: Claude Code alt ajan açıklamalarını her oturumda bağlama ekler; 16 ajanla bu yaklaşık 800 token eder, profil kullanırsanız daha az.
+
+### 🎯 Profiller: Yalnızca Gereken Ajanları Kurun
+
+16 ajanın hepsi her projede gerekmez. Profil seçince yalnızca o ajanlar kurulur; `/olaf-train`, `/review-all` gibi iş akışları da yalnızca kurulu ajanları işler, böylece hem dosya hem token tasarrufu olur. `@pm` her profilde vardır.
+
+| Profil | Ajanlar |
+|---|---|
+| `full` (varsayılan) | 16 ajanın tamamı |
+| `web` | pm, architect, ba, backend, db, frontend, uiux, security, devops, qa, refactor, docs |
+| `mobile` | pm, architect, ba, backend, db, mobile, uiux, security, qa, refactor, docs |
+| `backend` | pm, architect, ba, backend, db, realtime, security, devops, qa, refactor, docs |
+| `minimal` | pm, architect, backend, qa, docs |
+
+```bash
+olaf-init --profile web                # web projesi
+olaf-init --agents pm,backend,db,qa    # ajanları tek tek seç
+olaf-update --add legal                # sonradan ajan ekle
+olaf-update --remove realtime          # ajan çıkar (öğrenilmiş hafızası silinmez, geri eklenince kaldığı yerden devam eder)
+```
+
+Mevcut bir projeye `olaf-init` çalıştırdığınızda betik tespit ettiği teknolojiye göre bir profil önerir. Profiller `core/profiles.conf` dosyasında tanımlıdır.
+
+### 🧮 Ajan Başına Model Katmanı
+
+Her ajanın önerilen bir model katmanı vardır (`core/agents.tsv`): `@pm`, `@architect`, `@security` → **large**; `@docs`, `@legal`, `@reporter` → **small**; diğerleri → **medium**. Claude Code'da (`--ide claude`) bu katmanlar alt ajanların `model:` alanına (haiku / sonnet / opus) yazılır; diğer araçlarda `@pm` görev dağıtırken `.olaf/agents.tsv` dosyasındaki katmanı dikkate alır. Bir ajanın katmanını projeye özel değiştirmek için `.olaf/config` dosyasına satır ekleyip `olaf-update` çalıştırın:
+
+```text
+model.docs=large
+model.qa=small
+model.architect=inherit   # Claude Code: ana sohbetin modelini kullan
+```
+
+Projede zaten kendi `AGENTS.md` (veya `CLAUDE.md`, `GEMINI.md`) dosyanız varsa üzerine yazılmaz: Olaf yönlendirmesi işaretli bir blok olarak dosyanın sonuna eklenir ve köprü kaldırıldığında yalnızca bu blok silinir.
 
 ---
 
@@ -184,7 +302,7 @@ olaf-init
 - Betik kaynak kodları otomatik tespit eder ve projeyi **BROWNFIELD** olarak işaretler.
 - `package.json`, `*.csproj`, `pom.xml`, `Dockerfile` gibi dosyaları tarar ve ilk röntgeni `.olaf/memory/project-brain.md` dosyasına yazar.
 - Eğitimin zorunlu olduğunu belirten `.olaf/memory/TRAINING_REQUIRED.flag` bayrağını diker.
-- IDE kural köprülerini (`GEMINI.md`, `AGENTS.md`, `.cursorrules`, `.agent/workflows/`) otomatik kurar.
+- Tüm kuralları, ajanları ve iş akışlarını `.olaf/` klasörüne kurar; proje kökünde yalnızca kısa bir `AGENTS.md` yönlendirmesi oluşturur (diğer IDE köprüleri `--ide` ile isteğe bağlı).
 
 ### 2. Adım: IDE'de /olaf-train Komutunu Çalıştırın
 Antigravity IDE veya VS Code sohbet kutusunu açın ve şunu yazın:
@@ -239,7 +357,8 @@ Antigravity IDE ve VS Code içinde doğrudan kullanabileceğiniz hazır slash ko
 | **`/sync-skills`** | Git diff ve dosya değişikliklerini tarayarak ajanların hafıza dosyalarını günceller. | Değişiklikten etkilenen tüm ajanlar |
 | **`/review-all`** | Projeyi Mimari, Güvenlik, Performans, Test ve Hukuk açısından denetler, birleşik rapor sunar. | `@architect`, `@security`, `@refactor`, `@qa`, `@legal` |
 | **`/orchestrate-parallel`** | Bağımsız işleri izole Git Worktree alanlarında paralel çalıştırır, `@devops` ile test kapısından geçirip Squash Merge eder. | `@pm`, `@devops`, `@architect` ve atanan paralel ajanlar |
-| **`/context-handover`** | Her ajan çağrısını temiz context brief'i, dosya kapsamı kısıtı ve çıktı manifestosu ile yönetir; bağlam kirliliğini sıfırlar. | `@pm` ve atanan tüm uzman ajanlar |
+| **`/context-handover`** | Her ajan çağrısını temiz context brief'i, dosya kapsamı kısıtı ve çıktı manifestosu ile yönetir; bağlam kirliliğini sıfırlar. Sohbet uzayınca oturum devri yazar ve yeni sohbet önerir. | `@pm` ve atanan tüm uzman ajanlar |
+| **`/olaf-compact`** | Hafıza dosyalarını boyut bütçesine indirir, biten görevleri arşive taşır. | `@pm` |
 
 ---
 
@@ -278,16 +397,16 @@ Antigravity IDE ve VS Code içinde doğrudan kullanabileceğiniz hazır slash ko
 
 AI Olaf Team, projelerinize yardımcı olmak için bağlanan **"Hayalet Bir Mühendislik Ekibi"** gibi çalışır.
 
-> **⚠️ ALTIN KURAL:** AI Olaf Team altyapı ve hafıza dosyaları (`.olaf/`, `AGENTS.md`, `GEMINI.md`, `.cursorrules`, `.clinerules`, `.agent/`, `.agents/`) **çalıştığınız projenin Git geçmişine ASLA dahil edilmez ve commit edilmez!**  
+> **⚠️ ALTIN KURAL:** AI Olaf Team altyapı ve hafıza dosyaları (`.olaf/` ve Olaf'ın oluşturduğu köprü dosyaları, örn. `AGENTS.md`; tam liste `.olaf/managed-paths` içinde) **çalıştığınız projenin Git geçmişine ASLA dahil edilmez ve commit edilmez!**  
 > Repoya yalnızca projenizin gerçek kaynak kodları, testleri ve dokümantasyonları commit edilir.
 
 ### 🔒 3 Kademeli Otomatik Koruma Kalkanı:
 1. **Kademe 1 - Git Global Ignore (`~/.gitignore_global`):**
-   `install-windows.bat` veya `install-global-alias.sh` çalıştırıldığında sistem genelindeki `core.excludesfile` otomatik yapılandırılır. Bilgisayarınızdaki mevcut veya yeni klonlanan tüm Git repolarında Olaf dosyaları otomatik olarak Git için görünmez hale gelir.
-2. **Kademe 2 - Yerel Gizleme (`.git/info/exclude` & `.gitignore`):**
-   Bir projede `olaf-init` çalıştırıldığında, projenin `.git/info/exclude` ve kök `.gitignore` dosyalarına izolasyon kuralları eklenir. `git status` çıktısında Olaf dosyaları untracked olarak bile listelenmez.
+   `install-windows.bat` veya `install-global-alias.sh` çalıştırıldığında sistem genelindeki `core.excludesfile` dosyasına yalnızca `.olaf/` eklenir. (Eski sürüm buraya `AGENTS.md`, `GEMINI.md` gibi genel adlar da ekliyordu; bu, diğer projelerinizdeki kendi `AGENTS.md` dosyalarınızı da gizliyordu. Kurulum betiği yeniden çalıştırıldığında eski liste temizlenir.)
+2. **Kademe 2 - Yerel Gizleme (`.olaf/.gitignore` & `.git/info/exclude`):**
+   `.olaf/` klasörü içindeki `.gitignore` dosyası (`*`) klasörü kendiliğinden gizler. Proje kökündeki köprü dosyaları ise yalnızca bu bilgisayarda geçerli olan `.git/info/exclude` ile gizlenir. **Projenizin kendi `.gitignore` dosyasına dokunulmaz.** `git status` çıktısında Olaf dosyaları untracked olarak bile listelenmez.
 3. **Kademe 3 - Pre-Commit Guard (Son Savunma Hattı):**
-   Geliştirici veya bir IDE eklentisi kazara `git add .` veya zorla stage işlemi yapsa dahi, `.git/hooks/pre-commit` kancası commit anında devreye girer. Olaf dosyalarını otomatik olarak `un-stage` yapar ve sadece projenin kaynak kodlarının commit edilmesini sağlar.
+   Geliştirici veya bir IDE eklentisi kazara `git add .` veya zorla stage işlemi yapsa dahi, `.git/hooks/pre-commit` kancası commit anında devreye girer ve `.olaf/scripts/olaf-pre-commit-guard.sh` betiğini çalıştırır. Bu betik `.olaf/` ve `.olaf/managed-paths` içindeki dosyaları otomatik olarak `un-stage` yapar ve sadece projenin kaynak kodlarının commit edilmesini sağlar. Koruma mantığı `.olaf/` içinde durduğu için `olaf-update` ile kendiliğinden güncellenir.
    > **Mevcut Hook'ları Koruma Güvencesi:** Projenizde zaten var olan `eslint`, `prettier` veya birim test kancaları asla silinmez. Olaf Guard kancanın sonuna eklenir. Eğer projenin kendi lint/test kontrolleri hata verirse, commit **durdurulur**. Hata düzeltildiğinde ise commit devam eder ve Olaf dosyaları commit dışı bırakılır.
 
 #### 🧪 Canlı Pre-Commit & Ghost Modu Testi:
@@ -328,6 +447,11 @@ Mevcut hook'ların korunduğunu ve lint hatası anında commit'in durduğunu ken
 │   ├── 14-docs-agent.md            # Teknik Yazar ve API Docs Uzmanı (@docs)
 │   ├── 15-legal-agent.md           # Bilişim Hukuku ve Lisans Denetçisi (@legal)
 │   └── 16-reporter-agent.md        # Kıdemli Teknik Raporlama Uzmanı (@reporter)
+├── VERSION                         # Olaf sürümü (olaf-status / olaf-update karşılaştırır)
+├── core/
+│   ├── OLAF.md                     # Ana orkestrasyon protokolü (projede .olaf/OLAF.md olur)
+│   ├── agents.tsv                  # Ajan kataloğu: etiket, rol, kısa açıklama, model katmanı (tek kaynak)
+│   └── profiles.conf               # Kurulum profilleri (full, web, mobile, backend, minimal)
 ├── workflows/                      # Antigravity & VS Code Slash (/komut) İş Akışları
 │   ├── olaf-train.md               # /olaf-train : Projeyi baştan aşağı tarar ve eğitir
 │   ├── pm.md                       # /pm : PM ajanını başlatır ve koordine eder
@@ -346,14 +470,18 @@ Mevcut hook'ların korunduğunu ve lint hatası anında commit'in durduğunu ken
 │   ├── arch-review-report-template.md # Mimari analiz ve risk envanteri şablonu
 │   ├── architecture-advisory-template.md # Proaktif mimari öneri bülteni şablonu
 │   └── sector-report-template.md   # Sektör standardı teknik denetim raporu şablonu
-├── install-windows.bat             # Windows: Tek tıkla otomatik kurulum sihirbazı başlatıcısı
+├── LICENSE                         # MIT lisansı
+├── install-windows.bat             # Windows: Tek tıkla otomatik kurulum sihirbazı başlatıcısı (tek kopya)
 ├── scripts/
 │   ├── olaf-init.sh                # Linux & macOS: Projeye takımı bağlayan entegrasyon betiği (Bash)
 │   ├── install-global-alias.sh     # Linux & macOS: Sisteme 'olaf-init' global komutunu ekleyen sihirbaz
 │   ├── olaf-init.ps1               # Windows: PowerShell ile projeye takımı bağlayan entegrasyon motoru
 │   ├── olaf-init.cmd               # Windows: CMD / Terminal başlatıcısı (Bypass korumalı)
+│   ├── olaf-update.sh / .ps1       # Projeyi kayıtlı seçimlerle güncelle (--pull ile merkezi repoyu da çeker)
+│   ├── olaf-status.sh / .ps1       # Kurulum durumu: sürüm, profil, model katmanları, elle değişen dosyalar
+│   ├── olaf-install-test.sh        # Kurulum testleri (pwsh varsa bash ve PowerShell çıktılarını karşılaştırır)
+│   ├── olaf-pre-commit-guard.sh    # Pre-commit kancasının çağırdığı Olaf koruma betiği (.olaf/scripts/ içine kopyalanır)
 │   ├── install-global-alias.ps1    # Windows: PowerShell Profiline ve PATH'e 'olaf-init' ekleyen sihirbaz
-│   ├── install-windows.bat         # Windows: scripts içi yedek tek tık başlatıcı
 │   ├── olaf-worktree.ps1           # Windows: İzole Git Worktree, Squash Merge & Release Kapısı motoru
 │   ├── olaf-worktree.sh            # Linux & macOS: İzole Git Worktree motoru (Bash)
 │   ├── demo-hook-test.ps1          # Windows: Pre-commit lint koruma ve Ghost modu canlı doğrulama testi
@@ -455,6 +583,15 @@ $$\text{Deterministik Sonuç} = f(\text{Context Brief}, \text{Snapshot Hash}, \t
 
 ## 🧠 12. SEÇİCİ HAFIZA VE İSTEĞE BAĞLI GETİRME (SELECTIVE MEMORY RETRIEVAL — ADR-11 İLA ADR-14)
 
+### 💸 Token ve Bağlam Bütçesi (Kısa Özet)
+- **Her mesajda yüklenen tek dosya kısa bir yönlendiricidir** (`.olaf/OLAF.md`, yaklaşık 600 token). Ayrıntılı protokoller `.olaf/rules/` altındadır ve yalnızca ilgili iş yapılırken okunur.
+- **Ajan dosyaları ikiye bölünmüştür:** çekirdek DNA her `@etiket` çağrısında, eğitim eki (`.olaf/base-agents/train/`) yalnızca `/olaf-train` sırasında, mod ekleri (`.olaf/base-agents/ref/`) yalnızca `/arch-review` ve LLM güvenlik denetiminde okunur.
+- **`project-brain.md` her mesajda okunmaz:** oturum başına bir kez ve yalnızca gereken bölüm çekilir.
+- **Hafıza bütçesi:** brain 6 KB, sprint 4 KB, her skills dosyası 4 KB. Aşılınca `/olaf-compact`.
+- **Uzun sohbetler:** yaklaşık 40 mesajdan sonra `/context-handover` oturum devri yazar; yeni sohbet yalnızca devir notuyla başlar.
+- **Ölçüm:** `.olaf/scripts/olaf-token-report.sh` (Windows: `.ps1`) sabit yükü, ajan başına yükü ve bütçe aşımlarını gösterir. CI için `--strict` (`-Strict`).
+
+
 Her agent çağrısında tüm hafıza dosyalarını (`project-brain.md`, `active-sprint.md`, `<agent>-skills.md`) baştan sona yüklemek yerine, **yalnızca görevle ilgili bölümler on-demand getirilir**. Bu sayede context token tüketimi **%70 - %88** oranında azaltılır, bayat veri riski önlenir ve context kirliliği sıfırlanır.
 
 ### 📊 Token Tüketimi Karşılaştırması:
@@ -464,30 +601,30 @@ Her agent çağrısında tüm hafıza dosyalarını (`project-brain.md`, `active
 | **Orta Görev (Mimari Karar)** | ~6.000 token | ~1.200 token | **~80%** |
 | **Geniş Görev (Sprint İnceleme)** | ~8.000 token | ~2.500 token | **~69%** |
 
-### 🛠️ Seçici Hafıza Motoru Komutları (`scripts/olaf-query-memory`):
+### 🛠️ Seçici Hafıza Motoru Komutları (`.olaf/scripts/olaf-query-memory`):
 ```powershell
 # Windows PowerShell:
 # 1. Yalnızca teknoloji yığınını çek:
-.\scripts\olaf-query-memory.ps1 -File brain -Section tech-stack
+.\.olaf\scripts\olaf-query-memory.ps1 -File brain -Section tech-stack
 
 # 2. Sprint tahtasından tek bir görevi çek:
-.\scripts\olaf-query-memory.ps1 -File sprint -Task TASK-07
+.\.olaf\scripts\olaf-query-memory.ps1 -File sprint -Task TASK-07
 
 # 3. Belirli bir ajanın kodlama standartlarını çek:
-.\scripts\olaf-query-memory.ps1 -File skills -Agent backend -Section conventions
+.\.olaf\scripts\olaf-query-memory.ps1 -File skills -Agent backend -Section conventions
 
 # 4. Güncellik uyarısı (7 günden eski kararları uyar):
-.\scripts\olaf-query-memory.ps1 -File brain -Section tech-stack -MaxAgeDays 7
+.\.olaf\scripts\olaf-query-memory.ps1 -File brain -Section tech-stack -MaxAgeDays 7
 
 # 5. Geriye dönük uyumluluk (tam dosya yükleme):
-.\scripts\olaf-query-memory.ps1 -File brain -Full
+.\.olaf\scripts\olaf-query-memory.ps1 -File brain -Full
 
 # Linux & macOS (Bash):
-./scripts/olaf-query-memory.sh -f brain -s tech-stack
-./scripts/olaf-query-memory.sh -f sprint -t TASK-07
-./scripts/olaf-query-memory.sh -f skills -a backend -s conventions
-./scripts/olaf-query-memory.sh -f brain -s tech-stack --max-age 7
-./scripts/olaf-query-memory.sh -f brain --full
+.olaf/scripts/olaf-query-memory.sh -f brain -s tech-stack
+.olaf/scripts/olaf-query-memory.sh -f sprint -t TASK-07
+.olaf/scripts/olaf-query-memory.sh -f skills -a backend -s conventions
+.olaf/scripts/olaf-query-memory.sh -f brain -s tech-stack --max-age 7
+.olaf/scripts/olaf-query-memory.sh -f brain --full
 ```
 
 ### 🧪 Doğrulama ve Güvenlik Test Paketi (`scripts/olaf-memory-test`):
@@ -503,6 +640,7 @@ Her agent çağrısında tüm hafıza dosyalarını (`project-brain.md`, `active
 - **Test C:** Güncellik uyarısı (`--max-age` eski kayıtlarda `⚠️ UYARI` verir)
 - **Test D:** Sınır dışı güvenlik (Path Traversal `../../etc/passwd` derhal engellenir)
 - **Test E:** Geriye dönük uyumluluk (`--full` tam dosya bütünlüğünü korur)
+- **Test F:** Kurulu projede (`.olaf/scripts/` altından) şablon değil gerçek proje hafızası okunur
 
 ---
 

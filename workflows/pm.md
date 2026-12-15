@@ -1,6 +1,6 @@
 # 👔 /pm - Proje Yöneticisi ve Takım Orkestrasyonu İş Akışı
 
-Bu iş akışı, kullanıcının talebini alıp 15 kişilik AI Olaf Team'i organize eden `@pm` (Proje Yöneticisi) orkestrasyon motorudur.
+Bu iş akışı, kullanıcının talebini alıp projede kurulu AI Olaf Team ajanlarını organize eden `@pm` (Proje Yöneticisi) orkestrasyon motorudur.
 
 ---
 
@@ -15,9 +15,9 @@ Kullanıcıdan gelen yeni özellik, hata düzeltme, mimari değişiklik veya opt
 1. `.olaf/memory/TRAINING_REQUIRED.flag` dosyasının varlığını kontrol et:
    - **Eğer bayrak varsa:** "⚠️ Proje henüz eğitilmedi. Önce `/olaf-train` iş akışını başlatıyorum..." diyerek `/olaf-train` akışını tetikle veya kullanıcıya bildir.
    - **Eğer bayrak yoksa:** Bir sonraki adıma geç.
-2. **Seçici Hafıza Sorgusu (Selective Retrieval):** Proje mimarisi ve teknoloji yığını gerektiğinde tüm dosyayı yüklemek yerine `scripts/olaf-query-memory.ps1` (veya `.sh`) ile sorgula:
+2. **Seçici Hafıza Sorgusu (Selective Retrieval):** Proje mimarisi ve teknoloji yığını gerektiğinde tüm dosyayı yüklemek yerine `.olaf/scripts/olaf-query-memory.ps1` (veya `.sh`) ile sorgula:
    ```bash
-   ./scripts/olaf-query-memory.sh --file brain --section tech-stack --max-age 7
+   .olaf/scripts/olaf-query-memory.sh --file brain --section tech-stack --max-age 7
    ```
    Eğer genel planlama gerekiyorsa tam dosya (`--full`) okunabilir.
 
@@ -33,12 +33,12 @@ Kullanıcıdan gelen yeni özellik, hata düzeltme, mimari değişiklik veya opt
    - **Bağımlılık Analizi Yap:** Birbirini bloklamayan görevleri belirle ve **paralel kulvarlara (Kulvar A: Backend, Kulvar B: Mobil vb.)** ayır.
    - Yalnızca teknik olarak birbirine bağımlı olan görevlere sıralı önkoşul (blocking dependency) tanımla.
 3. **Temiz Context Brief Hazırla (`/context-handover`):**
-   - Her görev için `templates/task-context-brief-template.md` şablonunu kullanarak `.olaf/contexts/TASK-XX-brief.md` dosyasını üret.
+   - Her görev için `.olaf/templates/task-context-brief-template.md` şablonunu kullanarak `.olaf/contexts/TASK-XX-brief.md` dosyasını üret.
    - Dosya kapsamını (`READ ONLY` ve `WRITE ALLOWED`) netleştir; kapsam dışını yasakla.
    - Ajanları çağırırken geçmiş sohbeti değil, yalnızca bu brief dosyasını aktar. Brief hazır olmadan ajan çağrılamaz.
 
-### ADIM 3: AJANLARIN İCRASI (15 AJAN İÇİN ÇOK KULVARLI PARALEL İCRA MATRİSİ)
-`@pm` olarak 15 kişilik ekibin tamamını bağımsızlık durumuna göre paralel kulvarlarda koordine et:
+### ADIM 3: AJANLARIN İCRASI (ÇOK KULVARLI PARALEL İCRA MATRİSİ)
+`@pm` olarak kurulu ekibi bağımsızlık durumuna göre paralel kulvarlarda koordine et. Kurulu ajanlar ve model katmanları `.olaf/agents.tsv` dosyasındadır: listede olmayan bir ajanın işini en yakın kurulu ajana ver ve kullanıcıya `olaf-init --add <ajan>` öner. Alt ajan başlatabiliyorsan (ör. Claude Code `olaf-<ajan>` alt ajanları) her ajanı kendi model katmanıyla çalıştır; küçük katmanlı işleri (@docs, @legal, @reporter) büyük modele verme.
 
 #### 1. Faz: Hazırlık, Sözleşme & Tasarım (Paralel Analiz)
 Birbirini bloklamayan tasarım ve analiz işleri eş zamanlı başlar:
@@ -46,7 +46,7 @@ Birbirini bloklamayan tasarım ve analiz işleri eş zamanlı başlar:
 - `@architect`: Sistem katmanlarını, entity ilişkilerini ve API/DTO kontratlarını çıkarır.
 - `@uiux`: Ekran tasarımlarını, wireframe ve renk paletini hazırlar.
 
-#### 2. Faz: Eş Zamanlı Geliştirme & Altyapı (15 Ajanın Paralel Kulvarları)
+#### 2. Faz: Eş Zamanlı Geliştirme & Altyapı (Kurulu Ajanların Paralel Kulvarları)
 *API/DTO sözleşmesi ve temel mimari netleştiği andan itibaren tüm bağımsız kulvarlar aynı anda çalışır:*
 - **Kulvar 1 (Veritabanı & Backend):** 
   - `@db`: Entity ve Migration'ları hazırlar.
@@ -65,7 +65,7 @@ Birbirini bloklamayan tasarım ve analiz işleri eş zamanlı başlar:
 - **Kulvar 7 (Dokümantasyon - Bağımsız):** 
   - `@docs`: API sözleşmesi netleştiği andan itibaren OpenAPI/Swagger, mimari diyagramlar ve README dokümanlarını **paralel** yazar.
 
-> **GENEL PARALEL İCRA KURALI:** 15 ajanın tamamı için geçerlidir. Birbirini teknik olarak zorunlu kılmayan (bloklamayan) hiçbir iş paketi sıralı bekletilmez; bağımsız kulvarlarda aynı anda yürütülür.
+> **GENEL PARALEL İCRA KURALI:** Tüm kurulu ajanlar için geçerlidir. Birbirini teknik olarak zorunlu kılmayan (bloklamayan) hiçbir iş paketi sıralı bekletilmez; bağımsız kulvarlarda aynı anda yürütülür.
 
 #### 3. Faz: Doğrulama, Kalite, Git Entegrasyonu ve Kapanış
 Kulvarlardaki işler tamamlandığında entegrasyon ve denetim adımları devreye girer:
@@ -78,7 +78,7 @@ Kulvarlardaki işler tamamlandığında entegrasyon ve denetim adımları devrey
 - **`@refactor`:** Kod kokularını, DRY/SOLID ihlallerini ve bellek optimizasyonunu inceler.
 - **`@pm`:** Tüm kulvarlar tamamlandığında sprinti kapatır ve kullanıcı özetini sunar.
 
-> **ÖNEMLİ KURAL:** Bir ajanı devreye alırken, o ajanın hem `base-agents/<agent>.md` (genel DNA) hem de `.olaf/learned-skills/<agent>-skills.md` (projeye özel kuralları) dosyalarını hafızada birleştir!
+> **ÖNEMLİ KURAL:** Bir ajanı devreye alırken yalnızca çekirdek DNA (`.olaf/base-agents/<NN>-<agent>-agent.md`), ajanın kendi `.olaf/learned-skills/<agent>-skills.md` dosyası ve görev brief'i yüklenir. `train/` ve `ref/` ekleri yalnızca ilgili mod çalışırken okunur. Aynı sohbette yeni bir ajana geçerken bir önceki ajanın dosyalarını tekrar okuma; gerekirse onun çıktı manifestosuna bak (`.olaf/rules/context-budget.md`).
 
 ### ADIM 4: SÜREKLİ ÖĞRENME VE HAFIZA GÜNCELLEME KONTROLÜ
 İş tamamlandığında `@pm` şu kontrolleri zorunlu kılar:
@@ -86,6 +86,8 @@ Kulvarlardaki işler tamamlandığında entegrasyon ve denetim adımları devrey
 2. Görevde aktif rol alan her ajan, `.olaf/learned-skills/<agent>-skills.md` dosyasına yeni eklenen modelleri, kuralları veya dikkat edilmesi gereken noktaları yazdı mı?
 3. `.olaf/memory/project-brain.md` dosyasındaki teknoloji, entity veya endpoint listesi güncellendi mi?
 4. `.olaf/memory/active-sprint.md` içindeki görevlerin durumu "Tamamlandı" olarak işaretlendi mi?
+5. Sprint kapanıyorsa `/olaf-compact` çalıştırıldı mı? (Biten görevler arşive taşınır, hafıza dosyaları bütçeye iner.)
+6. Sohbet uzadıysa `/context-handover` ile oturum devri yazılıp kullanıcıya yeni sohbet önerildi mi?
 
 ### ADIM 5: KULLANICIYA YÖNETİCİ ÖZETİ RAPORU SUNMA
 Kullanıcıya son derece profesyonel, maddeler halinde Türkçe bir teslimat özeti sun:

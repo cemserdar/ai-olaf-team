@@ -105,41 +105,39 @@ if (-not (Test-Path $localBin)) {
 
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
-# olaf-init.cmd (CMD ve Windows Terminal için)
-$cmdWrapper = @"
+# olaf-init / olaf-update / olaf-status başlatıcıları (CMD, Windows Terminal ve Git Bash için)
+$repoDirUnix = $repoDir.Replace('\', '/')
+foreach ($cmdName in @("olaf-init", "olaf-update", "olaf-status")) {
+    $cmdWrapper = @"
 @echo off
 setlocal
 chcp 65001 >nul
 set "OLAF_REPO=$repoDir"
+set "AI_OLAF_TEAM_DIR=$repoDir"
 where pwsh >nul 2>nul
 if %ERRORLEVEL% EQU 0 (
-    pwsh -NoProfile -ExecutionPolicy Bypass -File "%OLAF_REPO%\scripts\olaf-init.ps1" %*
+    pwsh -NoProfile -ExecutionPolicy Bypass -File "%OLAF_REPO%\scripts\$cmdName.ps1" %*
 ) else (
-    powershell -NoProfile -ExecutionPolicy Bypass -File "%OLAF_REPO%\scripts\olaf-init.ps1" %*
+    powershell -NoProfile -ExecutionPolicy Bypass -File "%OLAF_REPO%\scripts\$cmdName.ps1" %*
 )
 endlocal
 "@
-[System.IO.File]::WriteAllText((Join-Path $localBin "olaf-init.cmd"), $cmdWrapper, $utf8NoBom)
-[System.IO.File]::WriteAllText((Join-Path $localBin "olaf-init.bat"), $cmdWrapper, $utf8NoBom)
-[System.IO.File]::WriteAllText((Join-Path $localBin "olaf-update.cmd"), $cmdWrapper, $utf8NoBom)
-[System.IO.File]::WriteAllText((Join-Path $localBin "olaf-update.bat"), $cmdWrapper, $utf8NoBom)
+    [System.IO.File]::WriteAllText((Join-Path $localBin "$cmdName.cmd"), $cmdWrapper, $utf8NoBom)
+    [System.IO.File]::WriteAllText((Join-Path $localBin "$cmdName.bat"), $cmdWrapper, $utf8NoBom)
 
-# Git Bash / MSYS terminali için olaf-init ve olaf-update wrapper'ı
-$repoDirUnix = $repoDir.Replace('\', '/')
-$bashWrapper = @"
+    $bashWrapper = @"
 #!/usr/bin/env bash
 export AI_OLAF_TEAM_DIR="$repoDirUnix"
 if command -v pwsh >/dev/null 2>&1; then
-    exec pwsh -NoProfile -ExecutionPolicy Bypass -File "$repoDirUnix/scripts/olaf-init.ps1" "`$@"
+    exec pwsh -NoProfile -ExecutionPolicy Bypass -File "$repoDirUnix/scripts/$cmdName.ps1" "`$@"
 elif command -v powershell.exe >/dev/null 2>&1; then
-    exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$repoDirUnix/scripts/olaf-init.ps1" "`$@"
-elif [ -f "$repoDirUnix/scripts/olaf-init.sh" ]; then
-    exec bash "$repoDirUnix/scripts/olaf-init.sh" "`$@"
+    exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$repoDirUnix/scripts/$cmdName.ps1" "`$@"
+elif [ -f "$repoDirUnix/scripts/$cmdName.sh" ]; then
+    exec bash "$repoDirUnix/scripts/$cmdName.sh" "`$@"
 fi
 "@
-$bashWrapperLf = $bashWrapper.Replace("`r`n", "`n")
-[System.IO.File]::WriteAllText((Join-Path $localBin "olaf-init"), $bashWrapperLf, $utf8NoBom)
-[System.IO.File]::WriteAllText((Join-Path $localBin "olaf-update"), $bashWrapperLf, $utf8NoBom)
+    [System.IO.File]::WriteAllText((Join-Path $localBin $cmdName), $bashWrapper.Replace("`r`n", "`n"), $utf8NoBom)
+}
 
 # ÖNEMLİ: PowerShell'in PATH içindeki .ps1 dosyasını Bypass olmadan doğrudan çalıştırmasını engellemek için
 # .local\bin içindeki eski olaf-init.ps1 varsa kaldırılır (PowerShell olaf-init.cmd veya Profil fonksiyonunu kullanmalıdır)
@@ -152,6 +150,7 @@ Write-Host "$cGreen$symCheck Çalıştırılabilir Başlatıcılar Oluşturuldu:
 Write-Host "   - $localBin\olaf-init.cmd (CMD / Terminal)"
 Write-Host "   - $localBin\olaf-init.bat (Batch)"
 Write-Host "   - $localBin\olaf-init (Git Bash / MSYS)"
+Write-Host "   - olaf-update ve olaf-status için aynı üç başlatıcı"
 
 # 5. PATH ORTAM DEĞİŞKENİNİ GÜNCELLE
 try {
@@ -176,17 +175,17 @@ $profileSnippet = @"
 
 # >>> AI OLAF TEAM GLOBAL INTEGRATION >>>
 `$env:AI_OLAF_TEAM_DIR = "$repoDir"
-function olaf-init {
-    `$olafScript = Join-Path "`$env:AI_OLAF_TEAM_DIR" "scripts\olaf-init.ps1"
+function Invoke-OlafScript([string]`$name, [object[]]`$rest) {
+    `$olafScript = Join-Path "`$env:AI_OLAF_TEAM_DIR" "scripts\`$name.ps1"
     if (Get-Command pwsh -ErrorAction SilentlyContinue) {
-        & pwsh -NoProfile -ExecutionPolicy Bypass -File `$olafScript `@args
+        & pwsh -NoProfile -ExecutionPolicy Bypass -File `$olafScript `@rest
     } else {
-        & powershell -NoProfile -ExecutionPolicy Bypass -File `$olafScript `@args
+        & powershell -NoProfile -ExecutionPolicy Bypass -File `$olafScript `@rest
     }
 }
-function olaf-update {
-    olaf-init `@args
-}
+function olaf-init { Invoke-OlafScript "olaf-init" `$args }
+function olaf-update { Invoke-OlafScript "olaf-update" `$args }
+function olaf-status { Invoke-OlafScript "olaf-status" `$args }
 # <<< AI OLAF TEAM GLOBAL INTEGRATION <<<
 "@
 
@@ -239,27 +238,21 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
             ""
         }
 
-        if ($globalExContent -notmatch "AI OLAF TEAM") {
-            $olafGlobalBlock = @"
-
-# >>> AI OLAF TEAM - GLOBAL GIT IGNORE (DO NOT COMMIT) >>>
-.olaf/
-.agent/
-.agents/
-.gemini/
-.idx/
-AGENTS.md
-GEMINI.md
-.cursorrules
-.clinerules
-.github/copilot-instructions.md
-# <<< AI OLAF TEAM - GLOBAL GIT IGNORE <<<
-"@
-            Add-Content -LiteralPath $globalExcludes -Value $olafGlobalBlock -Encoding UTF8
-            Write-Host "$cGreen$symCheck Git Global Ignore Yapılandırıldı:$cReset $globalExcludes (Tüm projelerde Olaf dosyaları otomatik hariç tutulur)"
-        } else {
-            Write-Host "$cGreen$symCheck Git Global Ignore zaten koruma altında:$cReset $globalExcludes"
+        # Eski sürümün geniş listesini (AGENTS.md, GEMINI.md, .agents/ ...) kaldır: bu satırlar
+        # kullanıcının diğer projelerindeki kendi AGENTS.md dosyalarını da gizliyordu.
+        $keptLines = New-Object System.Collections.Generic.List[string]
+        $skipBlock = $false
+        foreach ($line in ($globalExContent -replace "`r`n", "`n" -split "`n")) {
+            if (-not $skipBlock -and $line -like "# >>> AI OLAF TEAM - GLOBAL GIT IGNORE*") { $skipBlock = $true; continue }
+            if ($skipBlock -and $line -like "# <<< AI OLAF TEAM - GLOBAL GIT IGNORE*") { $skipBlock = $false; continue }
+            if (-not $skipBlock) { $keptLines.Add($line) }
         }
+        while ($keptLines.Count -gt 0 -and $keptLines[$keptLines.Count - 1].Trim() -eq "") { $keptLines.RemoveAt($keptLines.Count - 1) }
+        $keptLines.Add("# >>> AI OLAF TEAM - GLOBAL GIT IGNORE (DO NOT COMMIT) >>>")
+        $keptLines.Add(".olaf/")
+        $keptLines.Add("# <<< AI OLAF TEAM - GLOBAL GIT IGNORE <<<")
+        [System.IO.File]::WriteAllText($globalExcludes, (($keptLines -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+        Write-Host "$cGreen$symCheck Git Global Ignore Yapılandırıldı:$cReset $globalExcludes (Tüm projelerde .olaf/ otomatik hariç tutulur)"
     } catch {
         Write-Host "$cYellow$symWarn Git global ignore yapılandırılamadı, ancak proje bazlı izolasyon devrede olacak.$cReset"
     }

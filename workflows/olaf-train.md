@@ -1,11 +1,11 @@
-# 🚀 /olaf-train - Otonom Proje Tarama ve 15 Ajanı Eğitme İş Akışı
+# 🚀 /olaf-train - Otonom Proje Tarama ve Ajanları Eğitme İş Akışı
 
-Bu iş akışı, projenin mevcut kod tabanını baştan aşağı tarayarak 15 kişilik AI Olaf Team'i o projeye özel eğitir.
+Bu iş akışı, projenin mevcut kod tabanını baştan aşağı tarayarak projede kurulu AI Olaf Team ajanlarını o projeye özel eğitir.
 
 ---
 
 ## 🎯 İŞ AKIŞI HEDEFİ
-Projedeki tüm kodları, kütüphaneleri, mimari desenleri ve kuralları analiz etmek; `.olaf/memory/project-brain.md` dosyasını doldurmak ve 15 ajanın `.olaf/learned-skills/<agent>-skills.md` dosyalarını bizzat o projenin kurallarıyla sıfırdan yazarak `TRAINING_REQUIRED.flag` dosyasını kaldırmak.
+Projedeki tüm kodları, kütüphaneleri, mimari desenleri ve kuralları analiz etmek; `.olaf/memory/project-brain.md` dosyasını doldurmak ve kurulu ajanların `.olaf/learned-skills/<agent>-skills.md` dosyalarını bizzat o projenin kurallarıyla sıfırdan yazarak `TRAINING_REQUIRED.flag` dosyasını kaldırmak.
 
 ---
 
@@ -40,8 +40,9 @@ Tespit edilen bulguları `.olaf/memory/project-brain.md` içine tam metin olarak
 - Standart API yanıt formatları ve hata fırlatma modelleri
 - Docker, CI/CD ve çalışma ortamı değişkenleri
 
-### ADIM 4: 15 AJANIN SKILL DOSYALARINI DİNAMİK OLARAK YAZ
-Aşağıdaki 15 ajanın her biri için `.olaf/learned-skills/<agent>-skills.md` dosyasını aç ve ajanın ağzından o projeye özel öğrenilen kuralları yaz:
+### ADIM 4: KURULU AJANLARIN SKILL DOSYALARINI DİNAMİK OLARAK YAZ
+> **Token bütçesi:** Ajanları tek tek işle. Her ajan için çekirdek DNA'ya ek olarak eğitim ekini (`.olaf/base-agents/train/<NN>-<agent>-agent.md`) oku; bu ek yalnızca eğitimde kullanılır. Her skills dosyası **en fazla 4 KB** olsun: örnek ve yer tutucu metin değil, yalnızca bu projede gözlenen kısa ve kesin kurallar yaz. Şablondaki `## KEY:` başlıklarını koru (seçici sorgu bu başlıklarla çalışır).
+**Yalnızca `.olaf/agents.tsv` içinde listelenen (kurulu) ajanları işle**; listede olmayan ajanların maddelerini atla (profil ile kurulmamışlardır, token harcama). Her kurulu ajan için `.olaf/learned-skills/<agent>-skills.md` dosyasını aç ve ajanın ağzından o projeye özel öğrenilen kuralları yaz:
 
 1. **`pm-skills.md`**: Proje teslim kuralları, aktif sprint hedefleri, hangi ajanın hangi modülden sorumlu olduğu.
 2. **`architect-skills.md`**: Katman kuralları, izin verilen referans yönleri, tasarım desenleri (Repository, Mediator, CQRS).
@@ -58,10 +59,11 @@ Aşağıdaki 15 ajanın her biri için `.olaf/learned-skills/<agent>-skills.md` 
 13. **`refactor-skills.md`**: Projede dikkat çeken kod kokuları, refactor edilecek sıcak noktalar, isimlendirme disiplini.
 14. **`docs-skills.md`**: Dokümantasyon formatı, Swagger endpoint açıklamaları, Mermaid şema kuralları.
 15. **`legal-skills.md`**: Tespit edilen NuGet/NPM paket lisansları, KVKK/GDPR kişisel veri içeren alanlar (TCKN, telefon, e-posta).
+16. **`reporter-skills.md`**: Projede beklenen rapor türleri ve formatları, metrik kaynakları (test, CI, güvenlik taramaları), raporların hedef kitlesi.
 
 ### ADIM 5: EĞİTİMİ TAMAMLA VE BAYRAĞI KALDIR
 - `.olaf/memory/TRAINING_REQUIRED.flag` dosyasını sil.
 - Kullanıcıya detaylı bir Türkçe rapor sun:
   - Keşfedilen Mimari ve Teknoloji Özeti
-  - Eğitilen 15 Ajanın Öğrendiği Temel Kurallar
+  - Eğitilen Ajanların Öğrendiği Temel Kurallar
   - Takımın göreve hazır olduğu müjdesi ve ilk görev için `/pm` komutu önerisi.

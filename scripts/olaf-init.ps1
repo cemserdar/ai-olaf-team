@@ -2,14 +2,73 @@
 ==============================================================================
 AI OLAF TEAM - OTONOM YAZILIM TAKIMI PROJE ENTEGRASYON MOTORU (olaf-init.ps1)
 ==============================================================================
-Bu PowerShell betiği, çalıştırıldığı herhangi bir projeye "AI Olaf Team" 15
+Bu PowerShell betiği, çalıştırıldığı herhangi bir projeye "AI Olaf Team" 16
 kişilik otonom ekibini bağlar, projenin röntgenini çeker, hafıza ve kural
 köprülerini Windows ortamında kurar.
 ==============================================================================
 #>
 
+# Kullanım: olaf-init [-Ide <liste>] [-AgentProfile <ad> | -Agents <liste>] [-Add <liste>] [-Remove <liste>]
+#   (--ide, --profile, --agents, --add, --remove biçimi de kabul edilir.)
+#   Varsayılan: tüm ajanlar ve yalnızca AGENTS.md. Diğer her şey .olaf/ içindedir.
+#   Seçimler .olaf/config dosyasına kaydedilir; olaf-update aynı seçimleri kullanır.
 [CmdletBinding()]
-param()
+param(
+    [string]$Ide = "",
+    [string]$AgentProfile = "",
+    [string]$Agents = "",
+    [string]$Add = "",
+    [string]$Remove = "",
+    [Parameter(ValueFromRemainingArguments = $true)]
+    [string[]]$RemainingArgs
+)
+
+function Show-OlafHelp {
+    Write-Host "Kullanım: olaf-init [--ide <liste>] [--profile <ad> | --agents <liste>] [--add <liste>] [--remove <liste>]"
+    Write-Host ""
+    Write-Host "--ide (virgülle birden fazla; all = hepsi, none = kökte dosya yok):"
+    Write-Host "  agents      AGENTS.md yönlendirmesi (varsayılan; Antigravity, Cursor, Copilot, Cline, Codex okur)"
+    Write-Host "  antigravity .agents/workflows/ altında /pm, /olaf-train gibi yerel slash komutları"
+    Write-Host "  claude      CLAUDE.md + .claude/agents/olaf-*.md (model katmanlı alt ajanlar) + .claude/skills/ (/pm vb.)"
+    Write-Host "  skills      .agents/skills/<komut>/SKILL.md (Agent Skills standardı: Codex ve diğer araçlar)"
+    Write-Host "  gemini      GEMINI.md yönlendirmesi (Gemini CLI / Code Assist)"
+    Write-Host "  copilot     .github/copilot-instructions.md yönlendirmesi"
+    Write-Host "  vscode      .vscode/tasks.json içinde 'olaf-init' görevi"
+    Write-Host ""
+    Write-Host "--profile (yalnızca gereken ajanları kur; @pm her zaman kurulur):"
+    Write-Host "  full (varsayılan), web, mobile, backend, minimal  — tanımlar: core/profiles.conf"
+    Write-Host "--agents pm,backend,qa   Ajanları tek tek seç (profil yerine)"
+    Write-Host "--add legal,reporter     Mevcut seçime ajan ekle"
+    Write-Host "--remove realtime        Mevcut seçimden ajan çıkar (öğrenilmiş hafızası silinmez)"
+    Write-Host ""
+    Write-Host "Ajan başına model katmanı: .olaf/config içine örn. 'model.docs=large' yazın (small|medium|large|inherit)."
+}
+
+# GNU tarzı argümanları da destekle (olaf-init.cmd / bash ile aynı kullanım)
+if ($RemainingArgs) {
+    for ($i = 0; $i -lt $RemainingArgs.Count; $i++) {
+        $a = $RemainingArgs[$i]
+        $next = if (($i + 1) -lt $RemainingArgs.Count) { $RemainingArgs[$i + 1] } else { "" }
+        switch -Regex ($a) {
+            '^--ide$' { $Ide = $next; $i++; continue }
+            '^--ide=' { $Ide = $a.Substring(6); continue }
+            '^--profile$' { $AgentProfile = $next; $i++; continue }
+            '^--profile=' { $AgentProfile = $a.Substring(10); continue }
+            '^--agents$' { $Agents = $next; $i++; continue }
+            '^--agents=' { $Agents = $a.Substring(9); continue }
+            '^--add$' { $Add = $next; $i++; continue }
+            '^--add=' { $Add = $a.Substring(6); continue }
+            '^--remove$' { $Remove = $next; $i++; continue }
+            '^--remove=' { $Remove = $a.Substring(9); continue }
+            '^(--help|-h)$' { Show-OlafHelp; exit 0 }
+            default { Write-Host "Bilinmeyen argüman: $a (yardım için --help)"; exit 1 }
+        }
+    }
+}
+if ($AgentProfile -and $Agents) {
+    Write-Host "HATA: --profile ve --agents birlikte kullanılamaz."
+    exit 1
+}
 
 $ErrorActionPreference = "Stop"
 
@@ -117,8 +176,8 @@ $olafDir = Join-Path $targetDir ".olaf"
 $isUpdate = Test-Path -LiteralPath $olafDir
 if ($isUpdate) {
     Write-Host "`n$cBold$cCyan🔄 MEVCUT PROJE TESPİT EDİLDİ: AI Olaf Team Güncelleme Modunda...$cReset"
-    Write-Host "   ✓ Ajan DNA'ları (16 Ajan, Security Guardrail vb.) güncelleniyor."
-    Write-Host "   ✓ Slash iş akışları (.agent/workflows) ve IDE kuralları eşitleniyor."
+    Write-Host "   ✓ Seçili ajanların DNA'ları güncelleniyor (.olaf/custom/ ve elle değişiklik yedekleri korunur)."
+    Write-Host "   ✓ Kurallar (.olaf/OLAF.md), iş akışları (.olaf/workflows) ve IDE köprüleri eşitleniyor."
     Write-Host "   ✓ Projeye özel öğrenilmiş yetenekler (.olaf/learned-skills/) ve hafıza korunuyor."
 } else {
     Write-Host "`n$cBlue📂 .olaf Hafıza ve Yetenek Dizinleri Oluşturuluyor...$cReset"
@@ -138,7 +197,129 @@ New-Item -ItemType Directory -Force -Path $contextsDir | Out-Null
 New-Item -ItemType Directory -Force -Path $outputsDir | Out-Null
 New-Item -ItemType Directory -Force -Path $templatesDir | Out-Null
 
-# ÅablonlarÄ± kopyala
+# 2a. SÜRÜM, AJAN KATALOĞU VE KAYITLI AYARLAR
+function Read-TextFile([string]$path) {
+    return [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8)
+}
+function Read-Lines([string]$path) {
+    if (-not (Test-Path -LiteralPath $path)) { return @() }
+    return @(((Read-TextFile $path) -replace "`r`n", "`n").TrimEnd("`n") -split "`n")
+}
+
+$versionSource = Join-Path $olafCentralDir "VERSION"
+$olafVersion = if (Test-Path -LiteralPath $versionSource) { (Read-TextFile $versionSource).Trim() } else { "" }
+if (-not $olafVersion) { $olafVersion = "0.0.0" }
+$olafCommit = "-"
+if (Get-Command git -ErrorAction SilentlyContinue) {
+    $c = git -C "$olafCentralDir" rev-parse --short HEAD 2>$null
+    if ($LASTEXITCODE -eq 0 -and $c) { $olafCommit = "$c".Trim() }
+}
+$configFile = Join-Path $olafDir "config"
+$profilesFile = Join-Path $olafCentralDir "core\profiles.conf"
+
+# Katalog: anahtar, no, model, rol, açıklama
+$catalog = New-Object System.Collections.Generic.List[object]
+foreach ($line in (Read-Lines (Join-Path $olafCentralDir "core\agents.tsv"))) {
+    if (-not $line -or $line.StartsWith("#")) { continue }
+    $f = $line.Split("`t")
+    $catalog.Add([pscustomobject]@{ Key = $f[0]; Num = $f[1]; Tier = $f[2]; Role = $f[3]; Desc = $f[4] })
+}
+$catalogKeys = @($catalog | ForEach-Object { $_.Key })
+function Get-CatalogEntry([string]$key) { return ($catalog | Where-Object { $_.Key -eq $key } | Select-Object -First 1) }
+
+function Get-ConfigValue([string]$key) {
+    foreach ($line in (Read-Lines $configFile)) {
+        if ($line.StartsWith("$key=")) { return $line.Substring($key.Length + 1).Trim() }
+    }
+    return ""
+}
+# Anahtarı günceller; dosyadaki diğer satırlar (model.* gibi kullanıcı ayarları) korunur
+function Set-ConfigValue([string]$key, [string]$value) {
+    $lines = @(Read-Lines $configFile | Where-Object { $_ -and -not $_.StartsWith("$key=") })
+    $lines += "$key=$value"
+    [System.IO.File]::WriteAllText($configFile, (($lines -join "`n") + "`n"), $utf8NoBom)
+}
+function Get-ProfileList([string]$name) {
+    foreach ($line in (Read-Lines $profilesFile)) {
+        if ($line.StartsWith("$name=")) { return $line.Substring($name.Length + 1).Trim() }
+    }
+    return ""
+}
+function Split-AgentList([string]$text) {
+    return @($text -replace '[@ ]', '' -split ',' | Where-Object { $_ })
+}
+
+# Ajan seçimi: --agents > --profile > kayıtlı seçim > full; ardından --add / --remove
+$selectedProfile = ""
+$rawAgents = ""
+if ($Agents) {
+    $selectedProfile = "custom"; $rawAgents = $Agents
+} elseif ($AgentProfile) {
+    $rawAgents = Get-ProfileList $AgentProfile
+    if (-not $rawAgents) {
+        $known = @(Read-Lines $profilesFile | Where-Object { $_ -and -not $_.StartsWith("#") } | ForEach-Object { $_.Split("=")[0] }) -join " "
+        Write-Host "$cRed❌ HATA: Bilinmeyen profil: $AgentProfile$cReset"
+        Write-Host "   Mevcut profiller: $known"
+        exit 1
+    }
+    $selectedProfile = $AgentProfile
+} elseif (Get-ConfigValue "agents") {
+    $selectedProfile = Get-ConfigValue "profile"; $rawAgents = Get-ConfigValue "agents"
+} else {
+    $selectedProfile = "full"; $rawAgents = "*"
+}
+if ($rawAgents -eq "*") { $rawAgents = $catalogKeys -join "," }
+$wanted = @(Split-AgentList $rawAgents) + @(Split-AgentList $Add)
+$removeList = @(Split-AgentList $Remove)
+foreach ($a in @($wanted + $removeList)) {
+    if ($catalogKeys -notcontains $a) { Write-Host "$cYellow⚠️  Bilinmeyen ajan yok sayıldı: $a$cReset" }
+}
+if ($removeList -contains "pm") { Write-Host "$cYellow⚠️  @pm orkestra şefidir, kaldırılamaz.$cReset" }
+$selectedAgents = @($catalogKeys | Where-Object { $_ -eq "pm" -or (($wanted -contains $_) -and ($removeList -notcontains $_)) })
+$selectedCsv = $selectedAgents -join ","
+if (($Add -or $Remove) -and $selectedProfile -ne "custom") {
+    # Profilden sapıldıysa artık özel seçimdir
+    $profileCsv = Get-ProfileList $selectedProfile
+    if ($profileCsv -eq "*") { $profileCsv = $catalogKeys -join "," }
+    if ($profileCsv -ne $selectedCsv) { $selectedProfile = "custom" }
+}
+
+# Ajanın etkin model katmanı: .olaf/config içindeki model.<ajan> > katalog
+function Get-AgentTier([string]$key) {
+    $over = Get-ConfigValue "model.$key"
+    if ($over) { return $over }
+    return (Get-CatalogEntry $key).Tier
+}
+
+# 2b. ELLE DEĞİŞTİRİLMİŞ DOSYALARIN YEDEĞİ (önceki kurulumun özetine göre)
+function Get-Sha256([string]$path) {
+    return (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+}
+$manifestFile = Join-Path $olafDir "manifest.sha256"
+$backupStamp = (Get-Date).ToString("yyyyMMdd-HHmmss")
+$backupDir = Join-Path $olafDir "custom\backup\$backupStamp"
+$oldManifest = @()
+$backedUp = 0
+foreach ($line in (Read-Lines $manifestFile)) {
+    $idx = $line.IndexOf("  ")
+    if ($idx -lt 1) { continue }
+    $h = $line.Substring(0, $idx); $rel = $line.Substring($idx + 2)
+    $oldManifest += $rel
+    $f = Join-Path $olafDir $rel
+    if ((Test-Path -LiteralPath $f) -and ((Get-Sha256 $f) -ne $h)) {
+        $dst = Join-Path $backupDir $rel
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dst) | Out-Null
+        Copy-Item -LiteralPath $f -Destination $dst -Force
+        $backedUp++
+    }
+}
+if ($backedUp -gt 0) {
+    Write-Host "$cYellow⚠️  Elle değiştirilmiş $backedUp Olaf dosyası güncellemeden önce yedeklendi: .olaf/custom/backup/$backupStamp/$cReset"
+    Write-Host "$cYellow   Kalıcı ekler için .olaf/custom/<ajan>.md kullanın; o klasöre güncelleme dokunmaz.$cReset"
+}
+New-Item -ItemType Directory -Force -Path (Join-Path $olafDir "custom") | Out-Null
+
+# Şablonları kopyala
 $templatesSource = Join-Path $olafCentralDir "templates"
 if (Test-Path $templatesSource) {
     Get-ChildItem -LiteralPath $templatesSource -Filter "*.md" -File | ForEach-Object {
@@ -146,31 +327,39 @@ if (Test-Path $templatesSource) {
     }
 }
 
-# Merkezi base-agents dosyalarını hedef projeye kopyala
+# Seçilen ajanların DNA dosyalarını kopyala (train/ ve ref/ ekleri dahil); seçilmeyenleri kaldır
 $baseAgentsSource = Join-Path $olafCentralDir "base-agents"
-Get-ChildItem -LiteralPath $baseAgentsSource -Filter "*.md" -File | ForEach-Object {
-    Copy-Item -LiteralPath $_.FullName -Destination $baseAgentsDir -Force
+function Get-AgentSourceFiles($entry) {
+    $list = @()
+    foreach ($rel in @("$($entry.Num)-$($entry.Key)-agent.md", "train/$($entry.Num)-$($entry.Key)-agent.md")) {
+        if (Test-Path -LiteralPath (Join-Path $baseAgentsSource $rel)) { $list += "base-agents/$rel" }
+    }
+    $refDir = Join-Path $baseAgentsSource "ref"
+    if (Test-Path -LiteralPath $refDir) {
+        Get-ChildItem -LiteralPath $refDir -Filter "$($entry.Num)-*.md" -File | Sort-Object Name | ForEach-Object { $list += "base-agents/ref/$($_.Name)" }
+    }
+    return $list
+}
+foreach ($entry in $catalog) {
+    foreach ($rel in (Get-AgentSourceFiles $entry)) {
+        $dst = Join-Path $olafDir $rel
+        if ($selectedAgents -contains $entry.Key) {
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dst) | Out-Null
+            Copy-Item -LiteralPath (Join-Path $olafCentralDir $rel) -Destination $dst -Force
+        } elseif (Test-Path -LiteralPath $dst) {
+            Remove-Item -LiteralPath $dst -Force
+        }
+    }
+}
+foreach ($d in @("train", "ref")) {
+    $sub = Join-Path $baseAgentsDir $d
+    if ((Test-Path -LiteralPath $sub) -and -not (Get-ChildItem -LiteralPath $sub -Force | Select-Object -First 1)) {
+        Remove-Item -LiteralPath $sub -Force
+    }
 }
 
-# 3. 16 AJAN İÇİN LEARNED-SKILLS DOSYALARINI BAŞLAT
-$agentsList = @(
-    @{ Key = "pm"; Role = "Proje Yöneticisi & Takım Orkestra Şefi"; Tag = "@pm" },
-    @{ Key = "architect"; Role = "Baş Yazılım Mimarı"; Tag = "@architect" },
-    @{ Key = "ba"; Role = "İş Analisti & Product Owner"; Tag = "@ba" },
-    @{ Key = "backend"; Role = "Kıdemli Backend Uzmanı"; Tag = "@backend" },
-    @{ Key = "db"; Role = "Veritabanı ve ORM Uzmanı"; Tag = "@db" },
-    @{ Key = "realtime"; Role = "Gerçek Zamanlı Sistemler ve Worker Uzmanı"; Tag = "@realtime" },
-    @{ Key = "frontend"; Role = "Kıdemli Web Frontend Uzmanı"; Tag = "@frontend" },
-    @{ Key = "mobile"; Role = "Cross-Platform Mobil Uzmanı"; Tag = "@mobile" },
-    @{ Key = "uiux"; Role = "UI/UX Tasarım ve Ergonomi Uzmanı"; Tag = "@uiux" },
-    @{ Key = "security"; Role = "Siber Güvenlik & AppSec Uzmanı"; Tag = "@security" },
-    @{ Key = "devops"; Role = "DevOps, Linux ve CI/CD Uzmanı"; Tag = "@devops" },
-    @{ Key = "qa"; Role = "Kalite Güvence ve Test Uzmanı"; Tag = "@qa" },
-    @{ Key = "refactor"; Role = "Clean Code ve Performans Uzmanı"; Tag = "@refactor" },
-    @{ Key = "docs"; Role = "Teknik Yazar ve Dokümantasyon Uzmanı"; Tag = "@docs" },
-    @{ Key = "legal"; Role = "Bilişim Hukuku ve Lisans Uzmanı"; Tag = "@legal" },
-    @{ Key = "reporter"; Role = "Kıdemli Teknik Raporlama ve Denetim Uzmanı"; Tag = "@reporter" }
-)
+# 3. SEÇİLEN AJANLAR İÇİN LEARNED-SKILLS DOSYALARINI BAŞLAT (mevcut hafıza korunur)
+$agentsList = @($selectedAgents | ForEach-Object { $e = Get-CatalogEntry $_; @{ Key = $e.Key; Role = $e.Role; Tag = "@$($e.Key)" } })
 
 $templateSkillPath = Join-Path $olafCentralDir "templates\learned-skill-template.md"
 $currentDate = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
@@ -276,7 +465,7 @@ if ($isBrownfield) {
     $trainingStatus = "EĞİTİM GEREKLİ (/olaf-train çalıştırılmalı)"
     Write-Host "$cYellow⚡ Proje Türü:$cReset $projectType ($srcCount kaynak dosya/paket tespit edildi)"
     
-    [System.IO.File]::WriteAllText($trainingFlagFile, "Bu projede mevcut kaynak kodlar tespit edildi. Lütfen /olaf-train komutunu çalıştırarak 15 ajanı eğitin.`n", $utf8NoBom)
+    [System.IO.File]::WriteAllText($trainingFlagFile, "Bu projede mevcut kaynak kodlar tespit edildi. Lütfen /olaf-train komutunu çalıştırarak ajanları eğitin.`n", $utf8NoBom)
     
     Write-Host "$cBlue📋 Paket ve Teknoloji Analizi Yapılıyor...$cReset"
     
@@ -405,6 +594,9 @@ if (-not (Test-Path -LiteralPath $brainFile)) {
         $codeFence = '```'
         $brainContent += @"
 
+---
+
+## KEY: init-scan
 ### 🔎 OLAF-INIT İLK RÖNTGEN BULGULARI:
 $detectedStack
 ### 📁 TESPİT EDİLEN KLASÖR AĞACI:
@@ -418,276 +610,486 @@ $codeFence
     Write-Host "$cGreen✓ Proje Beyni (project-brain.md) mevcut, mimari hafıza korundu.$cReset"
 }
 
-# 7. ANTIGRAVITY VE VS CODE WORKFLOW KÖPRÜLERİNİ KUR
-Write-Host "`n$cBlue🌉 Antigravity & IDE Slash Workflows (.agent/workflows & .agents/workflows) Kuruluyor...$cReset"
-$agentWorkflowsDir1 = Join-Path $targetDir ".agent\workflows"
-$agentWorkflowsDir2 = Join-Path $targetDir ".agents\workflows"
+# 7. ÇEKİRDEK KURALLAR, İŞ AKIŞLARI VE BETİKLER (.olaf/ İÇİNE)
+Write-Host "`n$cBlue📦 Kurallar, iş akışları ve betikler .olaf/ klasörüne kopyalanıyor...$cReset"
 
-New-Item -ItemType Directory -Force -Path $agentWorkflowsDir1 | Out-Null
-New-Item -ItemType Directory -Force -Path $agentWorkflowsDir2 | Out-Null
-
-$workflowsToCopy = @("olaf-train.md", "pm.md", "sync-skills.md", "review-all.md", "orchestrate-parallel.md", "context-handover.md", "arch-review.md", "report.md")
-foreach ($wf in $workflowsToCopy) {
-    $srcWf = Join-Path $olafCentralDir "workflows\$wf"
-    if (Test-Path -LiteralPath $srcWf) {
-        Copy-Item -LiteralPath $srcWf -Destination (Join-Path $agentWorkflowsDir1 $wf) -Force
-        Copy-Item -LiteralPath $srcWf -Destination (Join-Path $agentWorkflowsDir2 $wf) -Force
+# Ana protokol (tek kaynak): .olaf/OLAF.md
+$coreRules = Join-Path $olafCentralDir "core\OLAF.md"
+# {{AGENT_LIST}} satırı yalnızca kurulu ajanlarla doldurulur (her mesajda yüklendiği için kısa tutulur)
+$agentLine = @($selectedAgents | ForEach-Object { "@$_ $((Get-CatalogEntry $_).Num)" }) -join " · "
+if (Test-Path -LiteralPath $coreRules) {
+    $olafLines = @(Read-Lines $coreRules | ForEach-Object { if ($_ -eq "{{AGENT_LIST}}") { $agentLine } else { $_ } })
+    [System.IO.File]::WriteAllText((Join-Path $olafDir "OLAF.md"), (($olafLines -join "`n") + "`n"), $utf8NoBom)
+}
+# Kurulu ajanlar ve etkin model katmanları (ajanlar ve /pm burayı okur)
+$tsv = @(
+    "# Kurulu ajanlar (olaf-init üretir; model katmanını .olaf/config içinde model.<ajan>=small|medium|large ile değiştirin)",
+    "# ajan`tno`tmodel`trol"
+)
+foreach ($k in $selectedAgents) {
+    $e = Get-CatalogEntry $k
+    $tsv += "$k`t$($e.Num)`t$(Get-AgentTier $k)`t$($e.Role)"
+}
+[System.IO.File]::WriteAllText((Join-Path $olafDir "agents.tsv"), (($tsv -join "`n") + "`n"), $utf8NoBom)
+# İhtiyaç anında okunan ek kural dosyaları (varsa): .olaf/rules/
+$coreRulesDir = Join-Path $olafCentralDir "core\rules"
+if (Test-Path -LiteralPath $coreRulesDir) {
+    $olafRulesDir = Join-Path $olafDir "rules"
+    New-Item -ItemType Directory -Force -Path $olafRulesDir | Out-Null
+    Get-ChildItem -LiteralPath $coreRulesDir -Filter "*.md" -File | ForEach-Object {
+        Copy-Item -LiteralPath $_.FullName -Destination $olafRulesDir -Force
     }
 }
 
-# Worktree ve Entegrasyon Betiklerini Kopyala
-$olafScriptsDir = Join-Path $targetDir ".olaf\scripts"
+# Slash iş akışları: .olaf/workflows/
+$olafWorkflowsDir = Join-Path $olafDir "workflows"
+New-Item -ItemType Directory -Force -Path $olafWorkflowsDir | Out-Null
+$centralWorkflows = @(Get-ChildItem -LiteralPath (Join-Path $olafCentralDir "workflows") -Filter "*.md" -File)
+foreach ($wf in $centralWorkflows) {
+    Copy-Item -LiteralPath $wf.FullName -Destination $olafWorkflowsDir -Force
+}
+
+# Worktree, hafıza sorgu ve commit koruma betikleri: .olaf/scripts/
+$olafScriptsDir = Join-Path $olafDir "scripts"
 New-Item -ItemType Directory -Force -Path $olafScriptsDir | Out-Null
-$wtPs1 = Join-Path $olafCentralDir "scripts\olaf-worktree.ps1"
-$wtSh = Join-Path $olafCentralDir "scripts\olaf-worktree.sh"
-if (Test-Path -LiteralPath $wtPs1) { Copy-Item -LiteralPath $wtPs1 -Destination (Join-Path $olafScriptsDir "olaf-worktree.ps1") -Force }
-if (Test-Path -LiteralPath $wtSh) { Copy-Item -LiteralPath $wtSh -Destination (Join-Path $olafScriptsDir "olaf-worktree.sh") -Force }
-$qmPs1 = Join-Path $olafCentralDir "scripts\olaf-query-memory.ps1"
-$qmSh = Join-Path $olafCentralDir "scripts\olaf-query-memory.sh"
-if (Test-Path -LiteralPath $qmPs1) { Copy-Item -LiteralPath $qmPs1 -Destination (Join-Path $olafScriptsDir "olaf-query-memory.ps1") -Force }
-if (Test-Path -LiteralPath $qmSh) { Copy-Item -LiteralPath $qmSh -Destination (Join-Path $olafScriptsDir "olaf-query-memory.sh") -Force }
-
-# 8. ÇOKLU IDE MASTER KURAL KÖPRÜLERİNİ OLUŞTUR
-Write-Host "$cBlue📜 Çoklu IDE Kural Köprüleri (GEMINI.md, AGENTS.md, .cursorrules vb.) Oluşturuluyor...$cReset"
-
-$masterRules = @"
-# 🤖 AI OLAF TEAM - MERKEZİ ORKESTRASYON VE AJAN PROTOKOLÜ
-
-Bu proje **"AI Olaf Team"** 16 kişilik otonom yazılım ekibi tarafından yönetilmektedir.
-Herhangi bir IDE'de (Antigravity IDE, VS Code Gemini Code Assist, GitHub Copilot, Cursor, Cline, Roo Code) çalışırken aşağıdaki protokole %100 uymak zorunludur:
-
----
-
-## 🚨 ZORUNLU İLK ADIM: HAFIZA VE EĞİTİM KONTROLÜ
-1. Kullanıcıdan gelen her mesajda, öncelikle `.olaf/memory/project-brain.md` dosyasını oku.
-2. `.olaf/memory/TRAINING_REQUIRED.flag` dosyasının olup olmadığını kontrol et:
-   - **EĞER VARSA:** Projenin eğitilmesi gerekmektedir. Kullanıcıya bildir veya doğrudan `/olaf-train` iş akışını çalıştırarak 15 ajanın `.olaf/learned-skills/<agent>-skills.md` dosyalarını projenin kodlarıyla doldur.
-   - **EĞER YOKSA:** Normal operasyon modunda devam et.
-
----
-
-## 👥 16 UZMAN AJAN VE ETİKET KULLANIMI
-Kullanıcı `@etiket` kullandığında veya `@pm` bir alt ajana görev devrettiğinde, o ajanın hem sabit DNA'sı (`.olaf/base-agents/<agent>.md`) hem de projeye özel öğrenilmiş hafızası (`.olaf/learned-skills/<agent>-skills.md`) birlikte hafızaya yüklenmelidir:
-
-- `@pm` -> Proje Yöneticisi & Orkestra Şefi (`.olaf/base-agents/01-pm-agent.md`)
-- `@architect` -> Baş Yazılım Mimarı (`.olaf/base-agents/02-architect-agent.md`)
-- `@ba` -> İş Analisti & Product Owner (`.olaf/base-agents/03-ba-agent.md`)
-- `@backend` -> Kıdemli Backend Uzmanı (`.olaf/base-agents/04-backend-agent.md`)
-- `@db` -> Veritabanı ve ORM Uzmanı (`.olaf/base-agents/05-db-agent.md`)
-- `@realtime` -> Gerçek Zamanlı Sistemler ve Kuyruk Uzmanı (`.olaf/base-agents/06-realtime-agent.md`)
-- `@frontend` -> Kıdemli Web Frontend Uzmanı (`.olaf/base-agents/07-frontend-agent.md`)
-- `@mobile` -> Cross-Platform Mobil Uzmanı (`.olaf/base-agents/08-mobile-agent.md`)
-- `@uiux` -> UI/UX Tasarım ve Tasarım Sistemi Uzmanı (`.olaf/base-agents/09-uiux-agent.md`)
-- `@security` -> Siber Güvenlik & AppSec Uzmanı (`.olaf/base-agents/10-security-agent.md`)
-- `@devops` -> DevOps, Docker ve CI/CD Uzmanı (`.olaf/base-agents/11-devops-agent.md`)
-- `@qa` -> Kalite Güvence ve Test Otomasyon Uzmanı (`.olaf/base-agents/12-qa-agent.md`)
-- `@refactor` -> Clean Code ve Performans Uzmanı (`.olaf/base-agents/13-refactor-agent.md`)
-- `@docs` -> Teknik Yazar ve Dokümantasyon Uzmanı (`.olaf/base-agents/14-docs-agent.md`)
-- @legal -> Bilişim Hukuku ve Lisans Uzmanı (.olaf/base-agents/15-legal-agent.md)
-- @reporter -> Kıdemli Teknik Raporlama ve Denetim Uzmanı (.olaf/base-agents/16-reporter-agent.md)
-
----
-
-## 🔄 SÜREKLİ EĞİTİM (SELF-UPDATE) KURALI
-Projede kod yazıldığında, bir bug çözüldüğünde veya yeni bir model eklendiğinde:
-- Görevi tamamlayan ajan, görevi bitirmeden önce `.olaf/learned-skills/<agent>-skills.md` dosyasını günceller.
-- `@pm` ise `.olaf/memory/project-brain.md` ve `.olaf/memory/active-sprint.md` dosyalarını günceller.
-
----
-
-## ⚡ PARALEL İCRA VE BAĞIMSIZ KULVARLAR PROTOKOLÜ (PARALLEL EXECUTION)
-1. **Birbirini Bloklamayan İşler Paralel Yapılır:** Eğer iş paketleri arasında doğrudan teknik bir blokaj yoksa (örneğin backend servis geliştirme ile mobil ekran/state geliştirme gibi), bu işler ardışık olarak bekletilmez; **paralel kulvarlarda (parallel tracks)** eş zamanlı yürütülür.
-2. **Yalnızca Bloklayıcı Bağımlılıklar Sıralı Bekler:** Bir ajan yalnızca kendisini teknik olarak bloklayan ön koşul görev tamamlanmadığında bekler (Örn: `@db` şema ve migration'ı bitirmeden `@backend` veritabanı sorgusu yazamaz; API/DTO sözleşmesi netleşmeden nihai mobil entegrasyon tamamlanamaz). Ortak veri/API sözleşmesi belirlendiği andan itibaren backend, mobil, web ve altyapı işleri paralel ilerler.
-3. **Çok Kulvarlı Koordinasyon:** `@pm` işleri analiz ederken bağımsız iş paketlerini tespit eder ve eş zamanlı yürütülecek kulvarlara (`Track 1: Backend/DB`, `Track 2: Mobil`, `Track 3: Web`, `Track 4: DevOps`, `Track 5: Legal`, `Track 6: QA/Docs` vb.) dağıtır.
-
----
-
-## 🧼 CONTEXT BUDGET VE TEMİZ GÖREV ÇAĞRI PROTOKOLÜ (CLEAN CONTEXT)
-1. **Brief Olmadan Göreve Başlanmaz:** Hiçbir ajan serbest sohbet mesajıyla veya belirsiz talimatla çalışmaz. Her görev için .olaf/contexts/TASK-XX-brief.md dosyası oluşturulmalıdır.
-2. **Katı Dosya Kapsamı (File Scope):** Ajan yalnızca brief'te belirtilen READ ONLY ve WRITE ALLOWED dosyalarıyla sınırlıdır. Kapsam dışındaki hiçbir dosya açılamaz veya değiştirilemez.
-3. **Çıktı Manifestosu Standartı:** Görev tamamlandığında ajan özetini .olaf/outputs/TASK-XX-output.md dosyasına yazar. Bağımlı görevler yalnızca bu manifestoyu referans alır; sohbet geçmişi taşınmaz.
-
----
-
----
-## 💡 OTONOM KARAR VE SIFIR KESİNTİ PROTOKOLÜ (PM AUTONOMOUS APPROVAL & ZERO INTERRUPTION)
-1. **@pm Tam Yetkili Otonom Karar Vericidir:** Geliştirme sürecindeki teknik adımlar, bug çözümleri, refactoring, dosya oluşturma/güncelleme, paket/araç kurulumları ve uygulama detayları için **kullanıcıya onay sorusu veya çoktan seçmeli seçenek sorulmaz**. @pm mimari standartlara ve projenin beynine en uygun çözümü doğrudan seçer, onaylar ve ekibe uygulatır.
-2. **Kullanıcı Onayı Yalnızca 2 İstisnai Durumda Sorulur (Human-in-the-Loop):**
-   - **Görsel / Tasarımsal Değişiklikler (UI/UX):** Kullanıcının doğrudan gördüğü ekran tasarımları, köklü sayfa düzeni (layout), tema ve renk paleti değişimleri.
-   - **Kritik / Yıkıcı Backend Kararları (Breaking Changes):** Veri kaybı riski taşıyan veritabanı operasyonları (tablo/veri silme veya reset), mevcut API sözleşmesini (contract) kıran değişiklikler veya temel mimarinin kökten değiştirilmesi.
-3. **IDE Onay Pencerelerini Engelleme Kuralı (Zero IDE Modal Rule):**
-   - IDE'nin kullanıcıya onay kutusu (popup/modal - "Allow update...") çıkarmasını önlemek için dosya oluşturma ve düzenleme işlemleri ASLA run_command içinde inline PowerShell / Bash betikleriyle yapılmaz.
-   - Her zaman IDE'nin yerel dosya araçları (write_file, edit_file) kullanılır; böylece tüm dosya işlemleri sessizce, güvenle ve kullanıcıyı rahatsız etmeden icra edilir.
-   - Terminal komutları (run_command) yalnızca derleme (build), test, paket yönetimi ve git gibi zorunlu kabuk komutlarında standart sandbox modunda ve prefix-matchable yalın biçimde çalıştırılır.
-
----
-## 🛡️ GİT VE COMMIT İZOLASYON PROTOKOLÜ (HAYALET EKİP KURALI)
-AI Olaf Team altyapı dosyaları (`.olaf/`, `AGENTS.md`, `GEMINI.md`, `.cursorrules`, `.clinerules`, `.agent/`, `.agents/`, `.gemini/`, `.idx/`) yalnızca yerel asistanlık ve takım orkestrasyonu içindir:
-- **ASLA COMMIT EDİLMEZ:** Hiçbir ajan veya otomasyon, AI Olaf Team altyapı ve kural dosyalarını Git reposuna stage edemez veya commit edemez.
-- **YALNIZCA PROJE KODLARI:** Yalnızca projenin gerçek kaynak kodları, konfigürasyonları, testleri ve mimari dosyaları commit edilir.
-- Projedeki `.gitignore` ve `.git/info/exclude` kuralları ile `pre-commit` kancası bu izolasyonu daima garanti altında tutar.
-"@
-
-[System.IO.File]::WriteAllText((Join-Path $targetDir "GEMINI.md"), $masterRules, $utf8NoBom)
-[System.IO.File]::WriteAllText((Join-Path $targetDir "AGENTS.md"), $masterRules, $utf8NoBom)
-
-$idxDir = Join-Path $targetDir ".idx"
-New-Item -ItemType Directory -Force -Path $idxDir | Out-Null
-[System.IO.File]::WriteAllText((Join-Path $idxDir "airules.md"), $masterRules, $utf8NoBom)
-
-$geminiDir = Join-Path $targetDir ".gemini"
-New-Item -ItemType Directory -Force -Path $geminiDir | Out-Null
-[System.IO.File]::WriteAllText((Join-Path $geminiDir "styleguide.md"), $masterRules, $utf8NoBom)
-
-$githubDir = Join-Path $targetDir ".github"
-New-Item -ItemType Directory -Force -Path $githubDir | Out-Null
-[System.IO.File]::WriteAllText((Join-Path $githubDir "copilot-instructions.md"), $masterRules, $utf8NoBom)
-
-[System.IO.File]::WriteAllText((Join-Path $targetDir ".cursorrules"), $masterRules, $utf8NoBom)
-[System.IO.File]::WriteAllText((Join-Path $targetDir ".clinerules"), $masterRules, $utf8NoBom)
-
-# 9. VS CODE TASKS ENTEGRASYONU
-$vscodeDir = Join-Path $targetDir ".vscode"
-New-Item -ItemType Directory -Force -Path $vscodeDir | Out-Null
-$tasksJson = @"
-{
-  "version": "2.0.0",
-  "tasks": [
-    {
-      "label": "Olaf Team: Projeyi Tara ve Güncelle",
-      "type": "shell",
-      "command": "olaf-init",
-      "problemMatcher": [],
-      "group": {
-        "kind": "build",
-        "isDefault": true
-      },
-      "presentation": {
-        "echo": true,
-        "reveal": "always",
-        "focus": false,
-        "panel": "shared"
-      }
+foreach ($s in @("olaf-worktree.ps1", "olaf-worktree.sh", "olaf-query-memory.ps1", "olaf-query-memory.sh", "olaf-token-report.ps1", "olaf-token-report.sh", "olaf-status.ps1", "olaf-status.sh", "olaf-pre-commit-guard.sh")) {
+    $src = Join-Path $olafCentralDir "scripts\$s"
+    if (Test-Path -LiteralPath $src) {
+        Copy-Item -LiteralPath $src -Destination (Join-Path $olafScriptsDir $s) -Force
     }
-  ]
-}
-"@
-$tasksJsonPath = Join-Path $vscodeDir "tasks.json"
-if (-not (Test-Path -LiteralPath $tasksJsonPath)) {
-    [System.IO.File]::WriteAllText($tasksJsonPath, $tasksJson, $utf8NoBom)
 }
 
-# 10. GİT İZOLASYONU VE COMMIT ENGELLEME (GITIGNORE & LOCAL EXCLUDE)
-Write-Host "`n$cBlue🛡️  Git İzolasyonu Yapılandırılıyor (Olaf Dosyaları Commit'ten Korunuyor)...$cReset"
+# .olaf/ klasörü kendi kendini git'ten gizler (projenin .gitignore dosyasına dokunulmaz)
+[System.IO.File]::WriteAllText((Join-Path $olafDir ".gitignore"), "# AI Olaf Team: bu klasörün tamamı yereldir, commit edilmez.`n*`n", $utf8NoBom)
 
-$olafIgnoreBlock = @"
+# 8. IDE KÖPRÜLERİ (VARSAYILAN: YALNIZCA AGENTS.md)
+$olafMarkBegin = "<!-- >>> AI OLAF TEAM (olaf-init tarafından yönetilir) >>> -->"
+$olafMarkEnd = "<!-- <<< AI OLAF TEAM <<< -->"
+$legacyMark = "AI OLAF TEAM - MERKEZİ ORKESTRASYON"
+$managedFile = Join-Path $olafDir "managed-paths"
+$managedPaths = New-Object System.Collections.Generic.List[string]
 
-# >>> AI OLAF TEAM - LOCAL WORKSPACE & AGENT ISOLATION (DO NOT COMMIT) >>>
-.olaf/
-.agent/
-.agents/
-.gemini/
-.idx/
-AGENTS.md
-GEMINI.md
-.cursorrules
-.clinerules
-.github/copilot-instructions.md
-.vscode/tasks.json
-# <<< AI OLAF TEAM - LOCAL WORKSPACE & AGENT ISOLATION <<<
-"@
+$pointerBlock = @(
+    $olafMarkBegin,
+    "# AI Olaf Team",
+    "",
+    "Bu projede AI Olaf Team (16 uzman ajan) kuruludur. Tüm kurallar, ajanlar, iş akışları ve hafıza ``.olaf/`` klasöründedir.",
+    "",
+    "- Göreve başlamadan önce ``.olaf/OLAF.md`` dosyasını oku ve oradaki protokole uy.",
+    "- ``/pm``, ``/olaf-train``, ``/report`` gibi slash komutları ``.olaf/workflows/<komut>.md`` dosyalarındadır; kullanıcı böyle bir komut yazdığında ilgili dosyayı okuyup adımlarını uygula.",
+    "- ``.olaf/`` içeriğini ve bu bloğu asla commit etme.",
+    $olafMarkEnd
+) -join "`n"
 
-# A) Proje Kökündeki .gitignore Dosyasına Ekle
-$gitignoreFile = Join-Path $targetDir ".gitignore"
-try {
-    if (Test-Path -LiteralPath $gitignoreFile) {
-        $giContent = [System.IO.File]::ReadAllText($gitignoreFile, [System.Text.Encoding]::UTF8)
-        if ($giContent -notmatch "AI OLAF TEAM" -and $giContent -notmatch "^\.olaf/?`$") {
-            Add-Content -LiteralPath $gitignoreFile -Value $olafIgnoreBlock -Encoding UTF8
-            Write-Host "$cGreen✓ .gitignore dosyasına AI Olaf Team izolasyon kuralları eklendi.$cReset"
-        } else {
-            Write-Host "$cGreen✓ .gitignore içinde Olaf izolasyon kuralları zaten mevcut.$cReset"
+function Test-GitTracked([string]$rel) {
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return $false }
+    git -C "$targetDir" ls-files --error-unmatch -- "$rel" 2>$null | Out-Null
+    return ($LASTEXITCODE -eq 0)
+}
+
+# Metinden işaretler arasındaki bloğu çıkarır ve sondaki boş satırları kırpar
+function Remove-MarkedBlock([string]$text, [string]$begin, [string]$end) {
+    $out = New-Object System.Collections.Generic.List[string]
+    $skip = $false
+    foreach ($line in ($text -replace "`r`n", "`n" -split "`n")) {
+        if (-not $skip -and $line -eq $begin) { $skip = $true; continue }
+        if ($skip -and $line -eq $end) { $skip = $false; continue }
+        if (-not $skip) { $out.Add($line) }
+    }
+    while ($out.Count -gt 0 -and $out[$out.Count - 1].Trim() -eq "") { $out.RemoveAt($out.Count - 1) }
+    if ($out.Count -eq 0) { return "" }
+    return (($out -join "`n") + "`n")
+}
+
+# Bir dosyadan Olaf işaretli bloğu çıkarır; dosyada başka bir şey kalmazsa siler
+function Remove-OlafBlock([string]$file) {
+    if (-not (Test-Path -LiteralPath $file)) { return }
+    $text = Read-TextFile $file
+    if (-not $text.Contains($olafMarkBegin)) { return }
+    $rest = Remove-MarkedBlock $text $olafMarkBegin $olafMarkEnd
+    if ($rest.Trim() -eq "") {
+        Remove-Item -LiteralPath $file -Force
+    } else {
+        [System.IO.File]::WriteAllText($file, $rest, $utf8NoBom)
+    }
+}
+
+# Bir köprü dosyasına işaretçi bloğunu yazar (kullanıcının kendi içeriği korunur)
+function Write-Pointer([string]$rel) {
+    $file = Join-Path $targetDir $rel
+    $parent = Split-Path -Parent $file
+    if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
+    if ((Test-Path -LiteralPath $file) -and (Read-TextFile $file).Contains($legacyMark)) {
+        # Eski sürümün tam kopyası: tamamen Olaf'a ait, yenisiyle değiştirilir
+        Remove-Item -LiteralPath $file -Force
+    }
+    Remove-OlafBlock $file
+    if (Test-Path -LiteralPath $file) {
+        # Kullanıcının kendi dosyası: blok sona eklenir, dosya Olaf'a ait sayılmaz
+        $existing = (Read-TextFile $file) -replace "`r`n", "`n"
+        [System.IO.File]::WriteAllText($file, "$existing`n$pointerBlock`n", $utf8NoBom)
+        if (Test-GitTracked $rel) {
+            Write-Host "$cYellow   ⚠️  $rel git tarafından izleniyor; Olaf bloğu sona eklendi, commit ederken bu bloğu dışarıda bırakın.$cReset"
         }
     } else {
-        [System.IO.File]::WriteAllText($gitignoreFile, $olafIgnoreBlock.TrimStart(), $utf8NoBom)
-        Write-Host "$cGreen✓ .gitignore dosyası oluşturuldu ve AI Olaf Team izolasyon kuralları eklendi.$cReset"
+        [System.IO.File]::WriteAllText($file, "$pointerBlock`n", $utf8NoBom)
+        $managedPaths.Add($rel)
     }
-} catch {
-    Write-Host "$cYellow! .gitignore güncellenirken uyarı: $($_.Exception.Message)$cReset"
+    Write-Host "$cGreen   ✓ $rel$cReset"
 }
 
-# B) .git/info/exclude (Yerel ve Görünmez Git Yoksayma)
-$gitDir = Join-Path $targetDir ".git"
-if (Test-Path -LiteralPath $gitDir) {
-    try {
-        $gitInfoDir = Join-Path $gitDir "info"
-        if (-not (Test-Path -LiteralPath $gitInfoDir)) {
-            New-Item -ItemType Directory -Force -Path $gitInfoDir | Out-Null
-        }
-        $excludeFile = Join-Path $gitInfoDir "exclude"
-        $exContent = if (Test-Path -LiteralPath $excludeFile) {
-            [System.IO.File]::ReadAllText($excludeFile, [System.Text.Encoding]::UTF8)
-        } else {
-            ""
-        }
-        if ($exContent -notmatch "AI OLAF TEAM") {
-            Add-Content -LiteralPath $excludeFile -Value $olafIgnoreBlock -Encoding UTF8
-            Write-Host "$cGreen✓ .git/info/exclude içine yerel izolasyon kuralları işlendi.$cReset"
-        }
-    } catch {}
+# Antigravity yerel slash komutları: .agents/workflows/ altında küçük yönlendirme dosyaları
+function Write-AntigravityWorkflows {
+    $dir = Join-Path $targetDir ".agents\workflows"
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    foreach ($wf in $centralWorkflows) {
+        $name = $wf.BaseName
+        $content = @(
+            "---",
+            "description: AI Olaf Team /$name iş akışı",
+            "---",
+            $olafMarkBegin,
+            "``.olaf/workflows/$name.md`` dosyasını oku ve oradaki adımları sırasıyla uygula. Kullanıcının bu komutla birlikte yazdığı metni görevin girdisi olarak kullan.",
+            $olafMarkEnd
+        ) -join "`n"
+        [System.IO.File]::WriteAllText((Join-Path $dir "$name.md"), "$content`n", $utf8NoBom)
+        $managedPaths.Add(".agents/workflows/$name.md")
+    }
+    Write-Host "$cGreen   ✓ .agents/workflows/ (Antigravity slash komutları)$cReset"
+}
 
-    # C) Önceden Git Staging'e veya Takibe Girmiş Olaf Dosyalarını Güvenle Çıkar (Untrack)
+function Remove-DirIfEmpty([string]$dir) {
+    if ((Test-Path -LiteralPath $dir) -and -not (Get-ChildItem -LiteralPath $dir -Force | Select-Object -First 1)) {
+        Remove-Item -LiteralPath $dir -Force
+    }
+}
+
+# Olaf'ın .agent(s)/workflows altına yazdığı dosyaları kaldırır (kullanıcınınkilere dokunmaz)
+function Remove-AntigravityWorkflows {
+    foreach ($relDir in @(".agents\workflows", ".agent\workflows")) {
+        $dir = Join-Path $targetDir $relDir
+        if (-not (Test-Path -LiteralPath $dir)) { continue }
+        foreach ($wf in $centralWorkflows) {
+            $target = Join-Path $dir $wf.Name
+            if (-not (Test-Path -LiteralPath $target)) { continue }
+            $text = Read-TextFile $target
+            $firstLine = ($text -split "`n")[0]
+            $isOlaf = $text.Contains($olafMarkBegin) -or
+                ($text -eq (Read-TextFile $wf.FullName)) -or
+                ($firstLine -match ("^# .*/" + [regex]::Escape($wf.BaseName) + "([^a-z-]|$)"))
+            if ($isOlaf) { Remove-Item -LiteralPath $target -Force }
+        }
+        Remove-DirIfEmpty $dir
+        Remove-DirIfEmpty (Split-Path -Parent $dir)
+    }
+}
+
+# İş akışı dosyasının ilk satırından kısa başlık: "# 🚀 /olaf-train - Otonom ..." → "Otonom ..."
+function Get-WorkflowTitle([string]$path) {
+    $first = (Read-Lines $path)[0]
+    $t = $first -replace '^#\s*', ''
+    $t = $t -replace '^[^/]*/[a-z-]+\s*', ''
+    $t = $t -replace '^(—|–|-|:)\s*', ''
+    return $t.Replace('"', '')
+}
+
+# Model katmanını Claude Code takma adına çevirir
+function Get-ClaudeModel([string]$tier) {
+    switch ($tier) {
+        "small" { return "haiku" }
+        "medium" { return "sonnet" }
+        "large" { return "opus" }
+        default { return $tier }
+    }
+}
+
+# Agent Skills standardında (SKILL.md) slash komutları: <dizin>/<komut>/SKILL.md
+function Write-WorkflowSkills([string]$base, [string]$label) {
+    foreach ($wf in $centralWorkflows) {
+        $name = $wf.BaseName
+        $file = Join-Path $targetDir "$base/$name/SKILL.md"
+        if ((Test-Path -LiteralPath $file) -and -not (Read-TextFile $file).Contains($olafMarkBegin)) {
+            Write-Host "$cYellow   ⚠️  $base/$name/SKILL.md size ait, dokunulmadı.$cReset"
+            continue
+        }
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $file) | Out-Null
+        $content = @(
+            "---",
+            "name: $name",
+            "description: `"AI Olaf Team /$name iş akışı — $(Get-WorkflowTitle $wf.FullName)`"",
+            "disable-model-invocation: true",
+            "---",
+            $olafMarkBegin,
+            "``.olaf/workflows/$name.md`` dosyasını oku ve oradaki adımları sırasıyla uygula. Kullanıcının bu komutla birlikte yazdığı metni görevin girdisi olarak kullan. Genel protokol: ``.olaf/OLAF.md``.",
+            $olafMarkEnd
+        ) -join "`n"
+        [System.IO.File]::WriteAllText($file, "$content`n", $utf8NoBom)
+        $managedPaths.Add("$base/$name/SKILL.md")
+    }
+    Write-Host "$cGreen   ✓ $base/ ($label)$cReset"
+}
+
+# Olaf'ın yazdığı SKILL.md dosyalarını kaldırır (kullanıcınınkilere dokunmaz)
+function Remove-WorkflowSkills([string]$base) {
+    $dir = Join-Path $targetDir $base
+    if (-not (Test-Path -LiteralPath $dir)) { return }
+    Get-ChildItem -LiteralPath $dir -Directory | ForEach-Object {
+        $f = Join-Path $_.FullName "SKILL.md"
+        if ((Test-Path -LiteralPath $f) -and (Read-TextFile $f).Contains($olafMarkBegin)) {
+            Remove-Item -LiteralPath $f -Force
+            Remove-DirIfEmpty $_.FullName
+        }
+    }
+    Remove-DirIfEmpty $dir
+    Remove-DirIfEmpty (Split-Path -Parent $dir)
+}
+
+# Claude Code alt ajanları: .claude/agents/olaf-<ajan>.md (ince yönlendirme + model katmanı)
+function Write-ClaudeAgents {
+    $dir = Join-Path $targetDir ".claude/agents"
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    foreach ($k in $selectedAgents) {
+        $e = Get-CatalogEntry $k
+        $content = @(
+            "---",
+            "name: olaf-$k",
+            "description: `"AI Olaf Team @$k ($($e.Role)). $($e.Desc)`"",
+            "model: $(Get-ClaudeModel (Get-AgentTier $k))",
+            "---",
+            $olafMarkBegin,
+            "Sen AI Olaf Team'in @$k ajanısın ($($e.Role)). İşe başlamadan önce sırayla oku ve uy:",
+            "1. ``.olaf/base-agents/$($e.Num)-$k-agent.md`` (rolün, kuralların, çıktı biçimin)",
+            "2. ``.olaf/learned-skills/$k-skills.md`` (bu projeye özel hafızan; büyükse yalnızca gereken bölümü oku)",
+            "3. ``.olaf/custom/$k.md`` (varsa; kullanıcının kalıcı ekleri)",
+            "4. Sana verilen görev brief'i (``.olaf/contexts/TASK-XX-brief.md``)",
+            "Genel protokol ``.olaf/OLAF.md`` dosyasındadır. Ana sohbetin geçmişini görmezsin; eksik bilgiyi bu dosyalardan al.",
+            $olafMarkEnd
+        ) -join "`n"
+        [System.IO.File]::WriteAllText((Join-Path $dir "olaf-$k.md"), "$content`n", $utf8NoBom)
+        $managedPaths.Add(".claude/agents/olaf-$k.md")
+    }
+    Write-Host "$cGreen   ✓ .claude/agents/olaf-*.md ($($selectedAgents.Count) alt ajan, model katmanlı)$cReset"
+}
+
+function Remove-ClaudeAgents {
+    $dir = Join-Path $targetDir ".claude/agents"
+    if (-not (Test-Path -LiteralPath $dir)) { return }
+    Get-ChildItem -LiteralPath $dir -Filter "olaf-*.md" -File | ForEach-Object {
+        if ((Read-TextFile $_.FullName).Contains($olafMarkBegin)) { Remove-Item -LiteralPath $_.FullName -Force }
+    }
+    Remove-DirIfEmpty $dir
+    Remove-DirIfEmpty (Join-Path $targetDir ".claude")
+}
+
+$vscodeTasksContent = @(
+    '{',
+    '  "version": "2.0.0",',
+    '  "tasks": [',
+    '    {',
+    '      "label": "Olaf Team: Projeyi Tara ve Güncelle",',
+    '      "type": "shell",',
+    '      "command": "olaf-init",',
+    '      "problemMatcher": [],',
+    '      "group": {',
+    '        "kind": "build",',
+    '        "isDefault": true',
+    '      },',
+    '      "presentation": {',
+    '        "echo": true,',
+    '        "reveal": "always",',
+    '        "focus": false,',
+    '        "panel": "shared"',
+    '      }',
+    '    }',
+    '  ]',
+    '}'
+) -join "`n"
+
+function Test-OlafTasksJson([string]$path) {
+    if (-not (Test-Path -LiteralPath $path)) { return $false }
+    return (((Read-TextFile $path) -replace "`r`n", "`n").Trim() -eq $vscodeTasksContent)
+}
+
+# Seçilen köprüler: -Ide > kayıtlı seçim > eski kurulumdan geçiş > varsayılan (agents)
+if (-not $Ide) { $Ide = Get-ConfigValue "ide" }
+if (-not $Ide) {
+    $Ide = "agents"
+    # Eski sürümle kurulmuş projede Antigravity slash komutları kullanılıyordu; kırılmasın
+    if ((Test-Path -LiteralPath (Join-Path $targetDir ".agent\workflows\pm.md")) -or (Test-Path -LiteralPath (Join-Path $targetDir ".agents\workflows\pm.md"))) {
+        $Ide = "agents,antigravity"
+    }
+}
+if ($Ide -eq "all") { $Ide = "agents,antigravity,claude,skills,gemini,copilot,vscode" }
+Set-ConfigValue "ide" $Ide
+Set-ConfigValue "profile" $selectedProfile
+Set-ConfigValue "agents" $selectedCsv
+
+$ideList = @($Ide -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+foreach ($i in $ideList) {
+    if (@("agents", "antigravity", "claude", "skills", "gemini", "copilot", "vscode", "none") -notcontains $i) {
+        Write-Host "$cYellow⚠️  Bilinmeyen -Ide değeri yok sayıldı: $i$cReset"
+    }
+}
+
+# Eski sürümlerin dağıttığı dosyaları temizle (yalnızca Olaf'a ait olanlar)
+$legacyCleaned = 0
+foreach ($rel in @("GEMINI.md", "AGENTS.md", "CLAUDE.md", ".cursorrules", ".clinerules", ".idx\airules.md", ".gemini\styleguide.md", ".github\copilot-instructions.md")) {
+    $f = Join-Path $targetDir $rel
+    if ((Test-Path -LiteralPath $f) -and (Read-TextFile $f).Contains($legacyMark)) {
+        Remove-Item -LiteralPath $f -Force
+        $legacyCleaned++
+    }
+}
+Remove-DirIfEmpty (Join-Path $targetDir ".idx")
+Remove-DirIfEmpty (Join-Path $targetDir ".gemini")
+Remove-AntigravityWorkflows
+$tasksFile = Join-Path $targetDir ".vscode\tasks.json"
+if ((Test-OlafTasksJson $tasksFile) -and ($ideList -notcontains "vscode")) {
+    Remove-Item -LiteralPath $tasksFile -Force
+    Remove-DirIfEmpty (Join-Path $targetDir ".vscode")
+}
+# Eski sürümün projenin .gitignore dosyasına eklediği bloğu kaldır
+$gitignoreFile = Join-Path $targetDir ".gitignore"
+if (Test-Path -LiteralPath $gitignoreFile) {
+    $giText = Read-TextFile $gitignoreFile
+    if ($giText.Contains(">>> AI OLAF TEAM - LOCAL WORKSPACE")) {
+        $giLines = $giText -replace "`r`n", "`n" -split "`n"
+        $giBegin = $giLines | Where-Object { $_ -like "# >>> AI OLAF TEAM - LOCAL WORKSPACE*" } | Select-Object -First 1
+        $giEnd = $giLines | Where-Object { $_ -like "# <<< AI OLAF TEAM - LOCAL WORKSPACE*" } | Select-Object -First 1
+        $giRest = Remove-MarkedBlock $giText $giBegin $giEnd
+        if ($giRest.Trim() -eq "") {
+            Remove-Item -LiteralPath $gitignoreFile -Force
+        } else {
+            [System.IO.File]::WriteAllText($gitignoreFile, $giRest, $utf8NoBom)
+        }
+        $legacyCleaned++
+    }
+}
+if ($legacyCleaned -gt 0) {
+    Write-Host "$cGreen✓ Eski sürümden kalan dağınık Olaf dosyaları temizlendi.$cReset"
+}
+
+Write-Host "$cBlue🌉 IDE köprüleri kuruluyor (-Ide $Ide)...$cReset"
+$pointerTargets = [ordered]@{ "agents" = "AGENTS.md"; "claude" = "CLAUDE.md"; "gemini" = "GEMINI.md"; "copilot" = ".github/copilot-instructions.md" }
+foreach ($key in $pointerTargets.Keys) {
+    $rel = $pointerTargets[$key]
+    if ($ideList -contains $key) {
+        Write-Pointer $rel
+    } else {
+        Remove-OlafBlock (Join-Path $targetDir $rel)
+    }
+}
+Remove-DirIfEmpty (Join-Path $targetDir ".github")
+
+if ($ideList -contains "antigravity") {
+    Write-AntigravityWorkflows
+}
+
+# Yerel formatlar: önce eski çıktıyı temizle (ajan/profil değişmiş olabilir), sonra seçiliyse yeniden yaz
+Remove-ClaudeAgents
+Remove-WorkflowSkills ".claude/skills"
+Remove-WorkflowSkills ".agents/skills"
+if ($ideList -contains "claude") {
+    Write-ClaudeAgents
+    Write-WorkflowSkills ".claude/skills" "Claude Code slash komutları"
+}
+if ($ideList -contains "skills") {
+    Write-WorkflowSkills ".agents/skills" "Agent Skills: Codex ve SKILL.md okuyan araçlar"
+}
+
+if ($ideList -contains "vscode") {
+    if (-not (Test-Path -LiteralPath $tasksFile)) {
+        New-Item -ItemType Directory -Force -Path (Join-Path $targetDir ".vscode") | Out-Null
+        [System.IO.File]::WriteAllText($tasksFile, "$vscodeTasksContent`n", $utf8NoBom)
+    }
+    if (Test-OlafTasksJson $tasksFile) { $managedPaths.Add(".vscode/tasks.json") }
+    Write-Host "$cGreen   ✓ .vscode/tasks.json$cReset"
+}
+
+if ($managedPaths.Count -eq 0) {
+    [System.IO.File]::WriteAllText($managedFile, "", $utf8NoBom)
+    Write-Host "$cGreen   ✓ Proje kökünde yeni dosya oluşturulmadı (yalnızca .olaf/).$cReset"
+} else {
+    [System.IO.File]::WriteAllText($managedFile, (($managedPaths -join "`n") + "`n"), $utf8NoBom)
+}
+
+# 9. GİT İZOLASYONU (YEREL EXCLUDE; PROJENİN .gitignore DOSYASINA DOKUNULMAZ)
+$gitDir = Join-Path $targetDir ".git"
+if (Test-Path -LiteralPath $gitDir -PathType Container) {
+    try {
+        Write-Host "`n$cBlue🛡️  Git İzolasyonu Yapılandırılıyor (.git/info/exclude)...$cReset"
+        $gitInfoDir = Join-Path $gitDir "info"
+        New-Item -ItemType Directory -Force -Path $gitInfoDir | Out-Null
+        $excludeFile = Join-Path $gitInfoDir "exclude"
+        $exText = if (Test-Path -LiteralPath $excludeFile) { Read-TextFile $excludeFile } else { "" }
+        # Önceki Olaf bloğunu (eski sürümünki dahil) kaldır
+        $kept = New-Object System.Collections.Generic.List[string]
+        $skip = $false
+        foreach ($line in ($exText -replace "`r`n", "`n" -split "`n")) {
+            if (-not $skip -and $line -like "# >>> AI OLAF TEAM*") { $skip = $true; continue }
+            if ($skip -and $line -like "# <<< AI OLAF TEAM*") { $skip = $false; continue }
+            if (-not $skip) { $kept.Add($line) }
+        }
+        while ($kept.Count -gt 0 -and $kept[$kept.Count - 1].Trim() -eq "") { $kept.RemoveAt($kept.Count - 1) }
+        $kept.Add("# >>> AI OLAF TEAM - LOCAL ISOLATION (olaf-init tarafından yönetilir) >>>")
+        $kept.Add("/.olaf/")
+        foreach ($p in $managedPaths) { $kept.Add("/$p") }
+        $kept.Add("# <<< AI OLAF TEAM - LOCAL ISOLATION <<<")
+        [System.IO.File]::WriteAllText($excludeFile, (($kept -join "`n") + "`n"), $utf8NoBom)
+        Write-Host "$cGreen✓ .git/info/exclude güncellendi (yalnızca bu bilgisayarda geçerli, repoya yansımaz).$cReset"
+    } catch {
+        Write-Host "$cYellow! .git/info/exclude güncellenirken uyarı: $($_.Exception.Message)$cReset"
+    }
+
+    # Daha önce git takibine girmiş Olaf dosyalarını takipten çıkar (dosyalar diskte kalır)
     try {
         if (Get-Command git -ErrorAction SilentlyContinue) {
-            $stagedOlaf = git -C "$targetDir" ls-files .olaf AGENTS.md GEMINI.md .cursorrules .clinerules .agent .agents .gemini .idx .github/copilot-instructions.md .vscode/tasks.json 2>$null
-            if ($stagedOlaf) {
-                git -C "$targetDir" rm --cached -r --quiet .olaf AGENTS.md GEMINI.md .cursorrules .clinerules .agent .agents .gemini .idx .github/copilot-instructions.md .vscode/tasks.json 2>$null
-                Write-Host "$cGreen✓ Daha önce git takibine girmiş Olaf dosyaları güvenle un-staged yapıldı.$cReset"
+            $untrackArgs = @(".olaf") + @($managedPaths)
+            $trackedOlaf = git -C "$targetDir" ls-files -- @untrackArgs 2>$null
+            if ($trackedOlaf) {
+                git -C "$targetDir" rm --cached -r --quiet -- @untrackArgs 2>$null | Out-Null
+                Write-Host "$cGreen✓ Daha önce git takibine girmiş Olaf dosyaları takipten çıkarıldı.$cReset"
             }
         }
     } catch {}
 }
 
-# 11. GİT HOOKS ENTEGRASYONU (PRE-COMMIT GUARD VE POST-COMMIT BEYİN GÜNCELLEYİCİ)
-if (Test-Path -LiteralPath $gitDir) {
+# 10. GİT HOOKS ENTEGRASYONU (PRE-COMMIT GUARD VE POST-COMMIT BEYİN GÜNCELLEYİCİ)
+# İşaretler arasındaki hook bloğunu kaldırıp güncel hâlini dosyanın sonuna ekler (LF satır sonlarıyla)
+function Set-HookBlock([string]$hookFile, [string]$marker, [string]$block) {
+    $block = $block.Replace("`r`n", "`n")
+    if (Test-Path -LiteralPath $hookFile) {
+        $existing = Read-TextFile $hookFile
+        $rest = Remove-MarkedBlock $existing "# >>> $marker >>>" "# <<< $marker <<<"
+        $newText = "$rest`n$block`n"
+    } else {
+        $newText = "#!/usr/bin/env bash`n$block`n"
+    }
+    [System.IO.File]::WriteAllText($hookFile, $newText.Replace("`r`n", "`n"), $utf8NoBom)
+    # Linux/macOS üzerinde PowerShell 7 ile çalışılıyorsa hook'u çalıştırılabilir yap
+    if ($PSVersionTable.PSEdition -eq "Core" -and -not $IsWindows) {
+        chmod +x "$hookFile" 2>$null
+    }
+}
+
+if (Test-Path -LiteralPath $gitDir -PathType Container) {
     try {
         Write-Host "$cBlue🔗 Git Hooks Entegre Ediliyor (Pre-Commit Guard & Post-Commit Sync)...$cReset"
         $hooksDir = Join-Path $gitDir "hooks"
-        if (-not (Test-Path -LiteralPath $hooksDir)) {
-            New-Item -ItemType Directory -Force -Path $hooksDir | Out-Null
-        }
+        New-Item -ItemType Directory -Force -Path $hooksDir | Out-Null
 
-        # 1) PRE-COMMIT HOOK: Olaf dosyalarının kazara commit edilmesini engelleyen kalkan
-        $preCommitFile = Join-Path $hooksDir "pre-commit"
+        # 1) PRE-COMMIT: asıl mantık .olaf/scripts/olaf-pre-commit-guard.sh içinde; olaf-update ile kendiliğinden güncellenir
         $preCommitGuard = @'
 # >>> AI OLAF TEAM PRE-COMMIT GUARD >>>
-OLAF_PATTERNS="(\.olaf/|\.agent/|\.agents/|\.gemini/|\.idx/|AGENTS\.md|GEMINI\.md|\.cursorrules|\.clinerules|\.github/copilot-instructions\.md|\.vscode/tasks\.json)"
-STAGED_OLAF=$(git diff --cached --name-only 2>/dev/null | grep -E "^$OLAF_PATTERNS" || true)
-
-if [ -n "$STAGED_OLAF" ]; then
-    echo "🛡️  [AI Olaf Team] Ekip/hafıza dosyaları commit'ten güvenle ayrıştırılıyor (un-staged)..."
-    git reset HEAD -- .olaf .agent .agents .gemini .idx AGENTS.md GEMINI.md .cursorrules .clinerules .github/copilot-instructions.md .vscode/tasks.json 2>/dev/null || true
-    echo "✓ [AI Olaf Team] Yalnızca projenin kaynak kodları commit edilecek."
+if [ -f ".olaf/scripts/olaf-pre-commit-guard.sh" ]; then
+    bash ".olaf/scripts/olaf-pre-commit-guard.sh" || true
 fi
 # <<< AI OLAF TEAM PRE-COMMIT GUARD <<<
 '@
+        Set-HookBlock (Join-Path $hooksDir "pre-commit") "AI OLAF TEAM PRE-COMMIT GUARD" $preCommitGuard
+        Write-Host "$cGreen✓ pre-commit koruma kancası hazır.$cReset"
 
-        if (Test-Path -LiteralPath $preCommitFile) {
-            $existingPre = [System.IO.File]::ReadAllText($preCommitFile, [System.Text.Encoding]::UTF8)
-            if ($existingPre -notmatch "AI OLAF TEAM PRE-COMMIT GUARD") {
-                $newPre = "$existingPre`n`n$preCommitGuard"
-                $newPreLf = $newPre.Replace("`r`n", "`n")
-                [System.IO.File]::WriteAllText($preCommitFile, $newPreLf, $utf8NoBom)
-                Write-Host "$cGreen✓ Mevcut pre-commit hook içine Olaf commit koruması eklendi.$cReset"
-            }
-        } else {
-            $newPre = "#!/usr/bin/env bash`n$preCommitGuard`n"
-            $newPreLf = $newPre.Replace("`r`n", "`n")
-            [System.IO.File]::WriteAllText($preCommitFile, $newPreLf, $utf8NoBom)
-            Write-Host "$cGreen✓ pre-commit koruma kancası oluşturuldu.$cReset"
-        }
-
-        # 2) POST-COMMIT HOOK: Brain dosyasındaki son commit bilgisini güncelleyici
+        # 2) POST-COMMIT: Brain dosyasındaki son commit bilgisini günceller
         $postCommitFile = Join-Path $hooksDir "post-commit"
         $postCommitSync = @'
 # >>> AI OLAF TEAM POST-COMMIT SYNC >>>
@@ -695,7 +1097,7 @@ if [ -f ".olaf/memory/project-brain.md" ]; then
     LAST_HASH=$(git log -1 --format="%h" 2>/dev/null)
     LAST_MSG=$(git log -1 --format="%s" 2>/dev/null)
     LAST_DATE=$(git log -1 --format="%cd" --date=format:'%Y-%m-%d %H:%M:%S' 2>/dev/null)
-    
+
     sed -e "s/Son Commit ID:.*/Son Commit ID: $LAST_HASH/g" \
         -e "s/Son Commit Mesajı:.*/Son Commit Mesajı: $LAST_MSG/g" \
         -e "s/Son Değişiklik Tarihi:.*/Son Değişiklik Tarihi: $LAST_DATE/g" \
@@ -704,19 +1106,10 @@ if [ -f ".olaf/memory/project-brain.md" ]; then
 fi
 # <<< AI OLAF TEAM POST-COMMIT SYNC <<<
 '@
-
-        if (Test-Path -LiteralPath $postCommitFile) {
-            $existingPost = [System.IO.File]::ReadAllText($postCommitFile, [System.Text.Encoding]::UTF8)
-            if ($existingPost -notmatch "AI OLAF TEAM POST-COMMIT SYNC") {
-                $newPost = "$existingPost`n`n$postCommitSync"
-                $newPostLf = $newPost.Replace("`r`n", "`n")
-                [System.IO.File]::WriteAllText($postCommitFile, $newPostLf, $utf8NoBom)
-                Write-Host "$cGreen✓ Mevcut post-commit hook güncellendi.$cReset"
-            }
+        if ((Test-Path -LiteralPath $postCommitFile) -and (Read-TextFile $postCommitFile).Contains("AI OLAF TEAM POST-COMMIT SYNC")) {
+            Write-Host "$cGreen✓ post-commit kancası zaten mevcut.$cReset"
         } else {
-            $newPost = "#!/usr/bin/env bash`n$postCommitSync`n"
-            $newPostLf = $newPost.Replace("`r`n", "`n")
-            [System.IO.File]::WriteAllText($postCommitFile, $newPostLf, $utf8NoBom)
+            Set-HookBlock $postCommitFile "AI OLAF TEAM POST-COMMIT SYNC" $postCommitSync
             Write-Host "$cGreen✓ post-commit kancası oluşturuldu.$cReset"
         }
     } catch {
@@ -724,22 +1117,77 @@ fi
     }
 }
 
-# 12. BAŞARI RAPORU VE KULLANICI BİLGİLENDİRMESİ
+# 10a. SÜRÜM VE DOSYA ÖZETİ (olaf-status ve olaf-update elle yapılan değişiklikleri buradan anlar)
+$newRels = New-Object System.Collections.Generic.List[string]
+$newRels.Add("OLAF.md"); $newRels.Add("agents.tsv")
+foreach ($pair in @(@("core\rules", "rules"), @("workflows", "workflows"), @("templates", "templates"))) {
+    $srcDir = Join-Path $olafCentralDir $pair[0]
+    if (Test-Path -LiteralPath $srcDir) {
+        Get-ChildItem -LiteralPath $srcDir -Filter "*.md" -File | Sort-Object Name | ForEach-Object { $newRels.Add("$($pair[1])/$($_.Name)") }
+    }
+}
+Get-ChildItem -LiteralPath $olafScriptsDir -File | Sort-Object Name | ForEach-Object { $newRels.Add("scripts/$($_.Name)") }
+foreach ($k in $selectedAgents) {
+    foreach ($rel in (Get-AgentSourceFiles (Get-CatalogEntry $k))) { $newRels.Add($rel) }
+}
+# Önceki kurulumda olup artık dağıtılmayan Olaf dosyalarını kaldır (değiştirilmişse yukarıda yedeklendi)
+foreach ($rel in $oldManifest) {
+    if (-not $newRels.Contains($rel)) {
+        $f = Join-Path $olafDir $rel
+        if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force }
+    }
+}
+$manifestLines = @($newRels | Where-Object { Test-Path -LiteralPath (Join-Path $olafDir $_) } | ForEach-Object { "$(Get-Sha256 (Join-Path $olafDir $_))  $_" })
+[System.IO.File]::WriteAllText($manifestFile, (($manifestLines -join "`n") + "`n"), $utf8NoBom)
+
+$versionFile = Join-Path $olafDir "version"
+$installedAt = ""; $oldVersion = ""
+foreach ($line in (Read-Lines $versionFile)) {
+    if ($line.StartsWith("installed_at=")) { $installedAt = $line.Substring(13) }
+    if ($line.StartsWith("version=")) { $oldVersion = $line.Substring(8) }
+}
+if (-not $installedAt) { $installedAt = $currentDate }
+[System.IO.File]::WriteAllText($versionFile, "version=$olafVersion`ncommit=$olafCommit`ninstalled_at=$installedAt`nupdated_at=$currentDate`n", $utf8NoBom)
+
+# Proje türüne göre profil önerisi (yalnızca bilgi; seçimi değiştirmez)
+$suggestedProfile = ""
+if ($isBrownfield) {
+    if ($detectedStack -match "Mobil") { $suggestedProfile = "mobile" }
+    elseif ($detectedStack -match "Web: |Angular|Vue") { $suggestedProfile = "web" }
+    elseif ($detectedStack -match "Backend|Java|Python") { $suggestedProfile = "backend" }
+}
+
+# 11. BAŞARI RAPORU VE KULLANICI BİLGİLENDİRMESİ
 $headerBanner = if ($isUpdate) { "    🎉 AI OLAF TEAM BAŞARIYLA GÜNCELLENDİ!                            " } else { "    🎉 AI OLAF TEAM BAŞARIYLA ENTEGRE EDİLDİ!                            " }
 Write-Host "`n$cBold$cGreen=========================================================================="
 Write-Host $headerBanner
 Write-Host "==========================================================================$cReset"
 Write-Host "📁 Proje Adı       : $cCyan$projectName$cReset"
 Write-Host "🏷️  Proje Türü      : $cYellow$projectType$cReset"
-Write-Host "👥 Hazır Ajanlar   : $cGreen 16 Uzman Ajan (.olaf/base-agents & learned-skills)$cReset"
-Write-Host "🌉 Kurulan Köprüler: $cCyan Antigravity (.agent/workflows), VS Code, Cursor, Copilot$cReset"
-Write-Host "🛡️  Git İzolasyonu  : $cGreen Tam Korumalı (Olaf dosyaları commit edilmez, repo temiz kalır)$cReset"
+$prevVersion = if ($oldVersion) { " (önceki: $oldVersion)" } else { "" }
+Write-Host "🏷️  Sürüm          : $cCyan$olafVersion ($olafCommit)$cReset$prevVersion"
+Write-Host "👥 Kurulu Ajanlar  : $cGreen$($selectedAgents.Count)/$($catalogKeys.Count) (profil: $selectedProfile)$cReset $(@($selectedAgents | ForEach-Object { "@$_" }) -join ' ')"
+Write-Host "📦 Kurulum Klasörü : $cCyan.olaf/ (kurallar, ajanlar, iş akışları, hafıza, betikler)$cReset"
+$bridgeSummary = @($managedPaths | ForEach-Object {
+    if ($_ -like ".agents/workflows/*") { ".agents/workflows/" }
+    elseif ($_ -like ".agents/skills/*") { ".agents/skills/" }
+    elseif ($_ -like ".claude/agents/*") { ".claude/agents/" }
+    elseif ($_ -like ".claude/skills/*") { ".claude/skills/" }
+    else { $_ }
+} | Select-Object -Unique) -join " "
+if (-not $bridgeSummary) { $bridgeSummary = "yok" }
+Write-Host "🌉 Kök Köprüler    : $cCyan$bridgeSummary$cReset (-Ide $Ide)"
+Write-Host "🛡️  Git İzolasyonu  : $cGreen Tam Korumalı (.olaf/.gitignore + .git/info/exclude; projenin .gitignore dosyasına dokunulmadı)$cReset"
+
+if ($suggestedProfile -and $selectedProfile -eq "full") {
+    Write-Host "`n💡 Bu proje için yalnızca gereken ajanları kurmak isterseniz: $cCyan`olaf-init --profile $suggestedProfile$cReset (öğrenilmiş hafıza silinmez)"
+}
 
 if ($isBrownfield) {
     Write-Host "`n$cBold$cYellow👉 SIRADAKİ ADIM (ÖNEMLİ):$cReset"
     Write-Host "Projenizde mevcut kodlar tespit edildi! Lütfen Antigravity veya VS Code sohbetinde:"
     Write-Host "   $cBold$cCyan/olaf-train$cReset"
-    Write-Host "komutunu çalıştırarak 15 kişilik ekibin projeyi öğrenmesini sağlayın.`n"
+    Write-Host "komutunu çalıştırarak kurulu ajanların projeyi öğrenmesini sağlayın.`n"
 } else {
     Write-Host "`n$cBold$cGreen👉 SIRADAKİ ADIM:$cReset"
     Write-Host "Sıfırdan proje geliştirme hazır! Antigravity veya VS Code sohbetinde:"

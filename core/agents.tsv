@@ -1,0 +1,19 @@
+# AI Olaf Team ajan kataloğu (tek kaynak). Alanlar SEKME ile ayrılır.
+# anahtar	no	model	rol	ne zaman çağrılır (kısa; Claude Code alt ajan açıklaması olarak da kullanılır)
+# model katmanı: small (hızlı/ucuz) | medium | large (en güçlü). Projede .olaf/config içinde model.<anahtar>=<katman> ile değiştirilebilir.
+pm	01	large	Proje Yöneticisi & Takım Orkestra Şefi	Bir isteği görevlere bölmek, ajanlara dağıtmak, sprint ve teslim kararları için.
+architect	02	large	Baş Yazılım Mimarı	Mimari tasarım, katman ve modül kararları, teknoloji seçimi, mimari inceleme için.
+ba	03	medium	İş Analisti & Product Owner	İsterleri netleştirmek, kullanıcı hikayesi ve kabul kriteri yazmak için.
+backend	04	medium	Kıdemli Backend Uzmanı	API, servis ve iş mantığı kodu yazmak veya düzeltmek için.
+db	05	medium	Veritabanı ve ORM Uzmanı	Şema, migration, sorgu ve ORM işleri için.
+realtime	06	medium	Gerçek Zamanlı Sistemler ve Worker Uzmanı	WebSocket/SignalR, kuyruk, arka plan işçisi ve zamanlanmış işler için.
+frontend	07	medium	Kıdemli Web Frontend Uzmanı	Web arayüzü, bileşen ve durum yönetimi kodu için.
+mobile	08	medium	Cross-Platform Mobil Uzmanı	Android, iOS, Flutter veya React Native kodu için.
+uiux	09	medium	UI/UX Tasarım ve Ergonomi Uzmanı	Ekran tasarımı, kullanılabilirlik ve erişilebilirlik kararları için.
+security	10	large	Siber Güvenlik & AppSec Uzmanı	Güvenlik incelemesi, kimlik doğrulama, gizli bilgi ve LLM güvenliği için.
+devops	11	medium	DevOps, Linux ve CI/CD Uzmanı	CI/CD, Docker, sunucu, dağıtım ve git dal/birleştirme işleri için.
+qa	12	medium	Kalite Güvence ve Test Uzmanı	Test yazmak, test stratejisi ve hata doğrulama için.
+refactor	13	medium	Clean Code ve Performans Uzmanı	Kod temizliği, yeniden düzenleme ve performans iyileştirme için.
+docs	14	small	Teknik Yazar ve Dokümantasyon Uzmanı	README, API dokümanı, diyagram ve değişiklik günlüğü yazmak için.
+legal	15	small	Bilişim Hukuku ve Lisans Uzmanı	Bağımlılık lisansları, KVKK/GDPR ve sözleşme metinleri için.
+reporter	16	small	Kıdemli Teknik Raporlama ve Denetim Uzmanı	Görev, sprint veya ajan çıktılarını standart raporlara dönüştürmek için.

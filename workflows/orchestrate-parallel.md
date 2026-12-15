@@ -25,12 +25,12 @@ Bu iş akışı, `@pm` (Orkestra Şefi) ve `@devops` (Git Gatekeeper) iş birli�
 
 ```bash
 # Windows (PowerShell):
-powershell -ExecutionPolicy Bypass -File scripts/olaf-worktree.ps1 start TASK-01 @backend
-powershell -ExecutionPolicy Bypass -File scripts/olaf-worktree.ps1 start TASK-02 @mobile
+powershell -ExecutionPolicy Bypass -File .olaf/scripts/olaf-worktree.ps1 start TASK-01 @backend
+powershell -ExecutionPolicy Bypass -File .olaf/scripts/olaf-worktree.ps1 start TASK-02 @mobile
 
 # Linux & macOS (Bash):
-./scripts/olaf-worktree.sh start TASK-01 @backend
-./scripts/olaf-worktree.sh start TASK-02 @mobile
+.olaf/scripts/olaf-worktree.sh start TASK-01 @backend
+.olaf/scripts/olaf-worktree.sh start TASK-02 @mobile
 ```
 
 ### ADIM 3: İZOLE GELİŞTİRME (@backend, @mobile vb.)
@@ -45,10 +45,10 @@ powershell -ExecutionPolicy Bypass -File scripts/olaf-worktree.ps1 start TASK-02
 
 ```bash
 # Windows (PowerShell):
-powershell -ExecutionPolicy Bypass -File scripts/olaf-worktree.ps1 merge TASK-01 @backend
+powershell -ExecutionPolicy Bypass -File .olaf/scripts/olaf-worktree.ps1 merge TASK-01 @backend
 
 # Linux & macOS (Bash):
-./scripts/olaf-worktree.sh merge TASK-01 @backend
+.olaf/scripts/olaf-worktree.sh merge TASK-01 @backend
 ```
 
 Bu komut arka planda sırasıyla:

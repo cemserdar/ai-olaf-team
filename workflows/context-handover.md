@@ -19,7 +19,7 @@ Her ajan çağrısı için katı bir bağlam bütçesi (Context Budget) uygulan�
 | **Görev Kimliği & Hedefi:** `TASK-XX` ve DoD (Kabul kriterleri) | **Geçmiş Sohbet:** Önceki sprint veya görev mesajlaşmaları |
 | **Kapsam Listesi:** Sadece okunacak/yazılacak dosyaların yolları | **İlgisiz Dosyalar:** Görevle doğrudan ilgisi olmayan kodlar |
 | **Öncel Çıktı:** Bağımlı önceki görevin `.olaf/outputs/TASK-YY-output.md` dosyası | **Diğer Kulvarlar:** Paralel yürüyen bağımsız kulvar detayları |
-| **Ajan DNA:** `base-agents/<agent>.md` + `.olaf/learned-skills/<agent>-skills.md` | **Tüm Kod Tabanı Taraması:** Gereksiz global arama ve okumalar |
+| **Ajan DNA:** `.olaf/base-agents/<agent>.md` + `.olaf/learned-skills/<agent>-skills.md` | **Tüm Kod Tabanı Taraması:** Gereksiz global arama ve okumalar |
 | **Snapshot Hash:** Görevin başladığı andaki Git commit hash'i | **Kullanıcı Ara Sohbetleri:** Görev dışı genel sorular ve diyaloglar |
 
 ---
@@ -29,7 +29,7 @@ Her ajan çağrısı için katı bir bağlam bütçesi (Context Budget) uygulan�
 ### ADIM 1: GÖREV TANIMI VE CONTEXT BRIEF OLUŞTURMA (`@pm`)
 `@pm`, sprint tahtasındaki (`active-sprint.md`) bir görevi çalıştırmadan önce:
 1. Mevcut Git commit hash'ini alır (`git rev-parse --short HEAD`).
-2. `templates/task-context-brief-template.md` şablonunu kullanarak `.olaf/contexts/TASK-XX-brief.md` dosyasını üretir:
+2. `.olaf/templates/task-context-brief-template.md` şablonunu kullanarak `.olaf/contexts/TASK-XX-brief.md` dosyasını üretir:
    - Görev amacı ve kabul kriterlerini yazar.
    - **Dosya Kapsamı (File Scope):** Ajanın okumasına izin verilen dosyaları (`READ ONLY`) ve değiştirmesine izin verilen dosyaları (`WRITE ALLOWED`) netleştirir.
    - Varsa bağımlı olduğu önceki görevin çıktı dosyasını (`.olaf/outputs/TASK-PREV-output.md`) bağlar.
@@ -55,7 +55,7 @@ Ajan:
 
 ### ADIM 3: ÇIKTI MANİFESTİ DOLDURMA (`@<ajan>`)
 Ajan görevini tamamladığında:
-1. `templates/task-output-template.md` şablonunu baz alarak `.olaf/outputs/TASK-XX-output.md` dosyasını doldurur:
+1. `.olaf/templates/task-output-template.md` şablonunu baz alarak `.olaf/outputs/TASK-XX-output.md` dosyasını doldurur:
    - Değiştirilen dosyaların listesi.
    - Bir sonraki ajanın tüketebileceği model, DTO, interface veya method imzaları.
    - Alınan teknik kararlar ve entegrasyon notları.
@@ -79,6 +79,28 @@ Tüm kulvarlar ve görevler tamamlandığında:
 1. `@pm`, `.olaf/outputs/` altındaki tüm manifestoların doğruluğunu denetler.
 2. Sprint teslimat raporunu bu manifestolar üzerinden derler.
 3. `.olaf/contexts/` ve `.olaf/outputs/` dosyaları bir sonraki sprint öncesinde arşivlenir veya temizlenir; böylece yeni sprint daima sıfır kirlilikle başlar.
+
+---
+
+## 🔁 OTURUM DEVRİ (SESSION HANDOVER): UZAYAN SOHBETİ YENİSİNE TAŞI
+
+Görev devrinden farklı olarak bu adım **sohbetin kendisini** sıfırlar. Uzun bir sohbette her yeni mesaj, geçmişteki tüm dosya okumalarını ve yanıtları tekrar taşır; bu yüzden token maliyeti mesaj sayısıyla birlikte büyür.
+
+**Ne zaman:** Yaklaşık 40 mesajdan sonra, IDE bağlam/özet uyarısı verdiğinde, bir sprint fazı bittiğinde ya da kullanıcı "/context-handover oturum" dediğinde.
+
+1. `.olaf/memory/handover.md` dosyasını yaz (en fazla 300 kelime, varsa üzerine yaz):
+   ```markdown
+   # Oturum Devri - YYYY-MM-DD HH:MM
+   - Hedef: <kullanıcının asıl amacı, tek cümle>
+   - Bitenler: <TASK no + tek satır>
+   - Açık işler: <TASK no, sorumlu ajan, sıradaki adım>
+   - Kararlar: <alınan ve tekrar sorulmaması gereken kararlar>
+   - Dikkat: <bilinen risk, kırık test, bekleyen kullanıcı onayı>
+   - İlgili dosyalar: <en fazla 10 yol>
+   ```
+2. Kalıcı bilgiyi (yeni kural, karar) ilgili skills/brain bölümüne de işle; devir dosyası geçicidir.
+3. Kullanıcıya tek satırla yeni sohbet açmasını öner: "Bağlam doldu, devir notunu yazdım. Yeni bir sohbet açıp devam et yazman yeterli."
+4. Yeni sohbet, `.olaf/OLAF.md` kuralı gereği devir dosyasını bir kez okur, başına `<!-- okundu: TARİH -->` ekler ve kaldığı yerden devam eder.
 
 ---
 
