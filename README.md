@@ -346,14 +346,14 @@ Mevcut hook'ların korunduğunu ve lint hatası anında commit'in durduğunu ken
 │   ├── arch-review-report-template.md # Mimari analiz ve risk envanteri şablonu
 │   ├── architecture-advisory-template.md # Proaktif mimari öneri bülteni şablonu
 │   └── sector-report-template.md   # Sektör standardı teknik denetim raporu şablonu
-├── install-windows.bat             # Windows: Tek tıkla otomatik kurulum sihirbazı başlatıcısı
+├── LICENSE                         # MIT lisansı
+├── install-windows.bat             # Windows: Tek tıkla otomatik kurulum sihirbazı başlatıcısı (tek kopya)
 ├── scripts/
 │   ├── olaf-init.sh                # Linux & macOS: Projeye takımı bağlayan entegrasyon betiği (Bash)
 │   ├── install-global-alias.sh     # Linux & macOS: Sisteme 'olaf-init' global komutunu ekleyen sihirbaz
 │   ├── olaf-init.ps1               # Windows: PowerShell ile projeye takımı bağlayan entegrasyon motoru
 │   ├── olaf-init.cmd               # Windows: CMD / Terminal başlatıcısı (Bypass korumalı)
 │   ├── install-global-alias.ps1    # Windows: PowerShell Profiline ve PATH'e 'olaf-init' ekleyen sihirbaz
-│   ├── install-windows.bat         # Windows: scripts içi yedek tek tık başlatıcı
 │   ├── olaf-worktree.ps1           # Windows: İzole Git Worktree, Squash Merge & Release Kapısı motoru
 │   ├── olaf-worktree.sh            # Linux & macOS: İzole Git Worktree motoru (Bash)
 │   ├── demo-hook-test.ps1          # Windows: Pre-commit lint koruma ve Ghost modu canlı doğrulama testi
