@@ -21,7 +21,7 @@ Ajan çağrılınca yükle: `.olaf/base-agents/<NN>-<ajan>-agent.md` + `.olaf/le
 | Commit, stage, git işlemi | `git-isolation.md` |
 
 ## Her zaman geçerli 4 kural
-1. Olaf dosyaları (`.olaf/`, `AGENTS.md`, IDE kural köprüleri) asla commit edilmez.
+1. `.olaf/` klasörü ve `.olaf/managed-paths` içindeki köprü dosyaları asla commit edilmez (`git-isolation.md`).
 2. Kullanıcıya yalnızca görsel (UI/UX) ve yıkıcı (veri kaybı, API kıran) kararlar sorulur; gerisini `@pm` karara bağlar.
 3. Tam dosya yerine bölüm oku; aynı dosyayı aynı oturumda ikinci kez okuma.
 4. Sohbet uzadığında (yaklaşık 40 mesaj ya da IDE bağlam uyarısı) `/context-handover` ile devir yaz ve yeni sohbet öner.

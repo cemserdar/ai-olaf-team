@@ -91,7 +91,7 @@ echo "✓ [LINT OK] Kod kontrolleri basariyla gecti."
     
     # Hem hatalı kodu hem de kazara stage edilmiş Olaf dosyasını ekle
     git add src/app.js
-    git add GEMINI.md -f 2>$null
+    git add -f AGENTS.md .olaf/OLAF.md 2>$null
 
     $commitFailed = $false
     try {
@@ -119,7 +119,7 @@ echo "✓ [LINT OK] Kod kontrolleri basariyla gecti."
     Write-Host "`n$cBold[Adım 5/5 - SENARYO B]$cReset Lint hatası düzeltilip tekrar commit deneniyor..."
     Set-Content -Path (Join-Path $demoDir "src\app.js") -Value "const x = 'TEMIZ_KOD';"
     git add src/app.js
-    git add GEMINI.md -f 2>$null  # Kazara tekrar stage edilse dahi
+    git add -f AGENTS.md .olaf/OLAF.md 2>$null  # Kazara tekrar stage edilse dahi
 
     $commitSuccess = $false
     $ErrorActionPreference = "Continue"
@@ -132,7 +132,7 @@ echo "✓ [LINT OK] Kod kontrolleri basariyla gecti."
     if ($commitSuccess) {
         Write-Host "   $cGreen✓ BEKLENEN DAVRANIŞ:$cReset Hata düzeltilince commit BAŞARIYLA tamamlandı."
         
-        # Repoya giren dosyaları denetle (GEMINI.md veya .olaf asla girmemeli)
+        # Repoya giren dosyaları denetle (AGENTS.md veya .olaf asla girmemeli)
         $committedFiles = git show --pretty="" --name-only HEAD
         Write-Host "   📦 Commit'e dahil edilen dosyalar:"
         foreach ($f in ($committedFiles -split "`r?`n" | Where-Object { $_.Trim() -ne "" })) {
