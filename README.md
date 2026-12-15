@@ -46,6 +46,10 @@ Gereken tek şey `git`. Sadece komutları kurup projeye dokunmamak için bash'te
 | `olaf-init --models` | Model seçici: önce orkestratör (@pm), sonra diğer ajanlar, istersen ajan ajan | [Model seçimi](#-model-se%C3%A7imi) |
 | `olaf-init --model orchestrator=opus,default=sonnet,docs=haiku` | Aynı seçim soru sormadan; katman (`small`/`medium`/`large`/`inherit`) ya da gerçek model adı | [Model seçimi](#-model-se%C3%A7imi) |
 | `.olaf/custom/<ajan>.md` | Ajana kalıcı ek talimat; güncellemede hiç dokunulmaz | [Güncelleme](#4-ad%C4%B1m-halihaz%C4%B1rda-olaf-kullanan-projeleri-g%C3%BCncelleme-olaf-update) |
+| `.olaf/config` → `budget.limit=100000` | Oturum token bütçesi: uyarı, sınırda otomatik devir ve yeni sohbet önerisi | [Token bütçesi](#-15-token-b%C3%BCt%C3%A7esi-g%C3%B6rev-panosu-ortak-bilgi-ve-kullan%C4%B1m-istatisti%C4%9Fi) |
+| `.olaf/scripts/olaf-board.sh next --agent qa` | Ortak görev panosu: `claim`, `done`, `handoff`, `block` (paralel ajanlar aynı işi almaz) | [Görev panosu](#-15-token-b%C3%BCt%C3%A7esi-g%C3%B6rev-panosu-ortak-bilgi-ve-kullan%C4%B1m-istatisti%C4%9Fi) |
+| `.olaf/scripts/olaf-knowledge.sh search flutter` | Projeler arası ortak bilgi (`~/.olaf/knowledge/`) | [Ortak bilgi](#-15-token-b%C3%BCt%C3%A7esi-g%C3%B6rev-panosu-ortak-bilgi-ve-kullan%C4%B1m-istatisti%C4%9Fi) |
+| `.olaf/scripts/olaf-stats.sh` | Ajan başına gerçek token kullanımı (Claude Code kayıtları) ve görev dağılımı | [İstatistik](#-15-token-b%C3%BCt%C3%A7esi-g%C3%B6rev-panosu-ortak-bilgi-ve-kullan%C4%B1m-istatisti%C4%9Fi) |
 
 ---
 
@@ -64,6 +68,7 @@ Gereken tek şey `git`. Sadece komutları kurup projeye dokunmamak için bash'te
 12. [🧠 Seçici Hafıza ve İsteğe Bağlı Getirme (Selective Memory Retrieval — ADR-11 İla ADR-14)](#-12-se%C3%A7ici-haf%C4%B1za-ve-%C4%B0ste%C4%9Fe-ba%C4%9Fl%C4%B1-getirme-selective-memory-retrieval--adr-11-%C4%B0la-adr-14)
 13. [🏛️ Proaktif Mimari İnceleme (/arch-review)](#-13-proaktif-mimari-%C4%B0nceleme-arch-review)
 14. [📊 Sektör Standartlarında Raporlama Motoru (/report & @reporter)](#-14-sekt%C3%B6r-standartlar%C4%B1nda-raporlama-motoru-report--reporter)
+15. [⏱️ Token Bütçesi, Görev Panosu, Ortak Bilgi ve Kullanım İstatistiği](#-15-token-b%C3%BCt%C3%A7esi-g%C3%B6rev-panosu-ortak-bilgi-ve-kullan%C4%B1m-istatisti%C4%9Fi)
 
 ---
 
@@ -510,6 +515,11 @@ Mevcut hook'ların korunduğunu ve lint hatası anında commit'in durduğunu ken
 │   ├── olaf-update.sh / .ps1       # Projeyi kayıtlı seçimlerle güncelle (--pull ile merkezi repoyu da çeker)
 │   ├── olaf-status.sh / .ps1       # Kurulum durumu: sürüm, profil, ajanların modelleri, elle değişen dosyalar
 │   ├── olaf-install-test.sh        # Kurulum testleri (pwsh varsa bash ve PowerShell çıktılarını karşılaştırır)
+│   ├── olaf-board.sh / .ps1        # Ortak görev panosu: next, claim, done, handoff, block, add, list
+│   ├── olaf-budget.sh / .ps1       # Oturum token bütçesi ve Claude Code kancaları (uyarı, otomatik devir)
+│   ├── olaf-knowledge.sh / .ps1    # Projeler arası ortak bilgi (~/.olaf/knowledge)
+│   ├── olaf-stats.sh / .ps1        # Ajan başına gerçek token kullanımı ve görev dağılımı
+│   ├── olaf-features-test.sh       # Pano, bütçe, ortak bilgi ve istatistik testleri (bash ve PowerShell karşılaştırılır)
 │   ├── olaf-pre-commit-guard.sh    # Pre-commit kancasının çağırdığı Olaf koruma betiği (.olaf/scripts/ içine kopyalanır)
 │   ├── install-global-alias.ps1    # Windows: PowerShell Profiline ve PATH'e 'olaf-init' ekleyen sihirbaz
 │   ├── olaf-worktree.ps1           # Windows: İzole Git Worktree, Squash Merge & Release Kapısı motoru
@@ -769,6 +779,56 @@ Kullanıcı / @pm Tetikler: /report [hedef]
 ### 🔒 Ghost Modu ve Rapor Arşivi
 
 Tüm raporlar `.olaf/reports/` klasöründe zaman damgalı olarak üretilir (`report-backend-20261024-173000.md`). Bu klasör `.gitignore` ile yerel geliştirme alanında tutulur ve Git geçmişine sızdırılmaz.
+
+---
+
+## ⏱️ 15. TOKEN BÜTÇESİ, GÖREV PANOSU, ORTAK BİLGİ VE KULLANIM İSTATİSTİĞİ
+
+Dört araç da `.olaf/scripts/` içindedir; Windows'ta aynı parametrelerle `.ps1` sürümü çalışır. Her mesajda yüklenen kurallara eklenen yük birkaç satırdır; ayrıntılar yalnızca gerektiğinde okunan `.olaf/rules/` dosyalarındadır.
+
+### 💸 Token bütçesi ve otomatik devir (`olaf-budget`)
+Sohbet uzadıkça her mesaj tüm geçmişi yeniden gönderir. Olaf, sohbetin bağlam boyutunu ölçer ve sınırda devri kendisi başlatır.
+
+```ini
+# .olaf/config
+budget.limit=100000   # token; 0 kapatır
+budget.warn=80        # sınırın yüzdesi
+```
+
+- **Claude Code (`olaf-init --ide claude`):** `.claude/settings.local.json` içine iki kanca kurulur. Kanca her mesajda oturum kaydından gerçek bağlamı okur; eşiğin altında hiçbir şey yazmaz (ek token yok). %80'de bir kez uyarır, sınır aşılınca ajana `.olaf/memory/handover.md` devrini yazdırır ve `/clear` ile yeni sohbet önerir. Yeni oturum açılınca devir kendiliğinden bağlama eklenir. Kendi `settings.local.json` dosyanız varsa yalnızca Olaf kancaları eklenir, izinleriniz korunur (bash tarafında `jq` gerekir).
+- **Elle ölçüm:** `.olaf/scripts/olaf-budget.sh` son oturumun bağlamını ve bütçeyi gösterir.
+- **Diğer IDE'ler:** Oturum kaydı okunamadığı için yaklaşık 40 mesaj ve IDE'nin bağlam uyarısı kuralı geçerlidir.
+
+### 📋 Ortak görev panosu (`olaf-board`)
+Ayrı bir dosya yoktur: `.olaf/memory/active-sprint.md` içindeki görev tablosu tek kaynaktır. Paralel çalışan ajanlar tabloyu elle değil bu komutla günceller; dosya kilidi sayesinde iki ajan aynı görevi alamaz.
+
+```bash
+.olaf/scripts/olaf-board.sh next --agent qa                  # başlayabileceğim görevler (bağımlılıkları bitmiş)
+.olaf/scripts/olaf-board.sh claim TASK-07 --agent backend    # al (başkasındaysa çıkış kodu 3, bağımlılık bitmemişse 4)
+.olaf/scripts/olaf-board.sh done TASK-07                     # bitir: "Kilidi açıldı: TASK-09 @qa" satırlarını yazar
+.olaf/scripts/olaf-board.sh handoff TASK-08 --to frontend --note "API hazır, ekran kaldı"
+.olaf/scripts/olaf-board.sh block TASK-09 --note "test ortamı yok"
+.olaf/scripts/olaf-board.sh add TASK-10 --agent docs --desc "README" --deps "TASK-07,TASK-08"
+.olaf/scripts/olaf-board.sh list [--agent qa] [--all]
+```
+
+### 🧠 Projeler arası ortak bilgi (`olaf-knowledge`)
+Bir projede öğrenilen ve başka projelerde de geçerli olan dersler projenin dışında, `~/.olaf/knowledge/<konu>.md` dosyalarında tutulur (`OLAF_HOME` ile değiştirilebilir). Proje silinse de kalır. Ajanlar `/olaf-train`, `/pm` ve `/sync-skills` sırasında önce arar, sonra yeni dersleri ekler.
+
+```bash
+.olaf/scripts/olaf-knowledge.sh search flutter riverpod      # tek satırlık özetler (en çok 10)
+.olaf/scripts/olaf-knowledge.sh get flutter riverpod-state   # yalnızca o bölüm
+.olaf/scripts/olaf-knowledge.sh add flutter riverpod-state --text "- Notifier kullan" --tags mobile
+.olaf/scripts/olaf-knowledge.sh promote backend conventions  # projedeki skills bölümünü ortak bilgiye taşı
+.olaf/scripts/olaf-knowledge.sh list                         # konular; silmek için: rm <konu> <anahtar>
+```
+
+### 📊 Kullanım istatistiği (`olaf-stats`)
+```bash
+.olaf/scripts/olaf-stats.sh [--days 7]
+```
+- **Gerçek kullanım:** Claude Code oturum kayıtlarından (`~/.claude/projects/...`) ana sohbetin ve her `olaf-<ajan>` alt ajan çağrısının girdi, önbellekten okunan, çıktı ve toplam token sayısı. Bash sürümü `jq` ister; PowerShell sürümü istemez.
+- **Görev panosu:** Her IDE'de çalışır. Sprint tablosu ve arşivdeki biten görevlerin ajanlara dağılımı ve ajan başına tahmini çağrı yükü.
 
 ---
 

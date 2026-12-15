@@ -56,6 +56,9 @@ jobs:
       - name: Kurulum testleri (profil, model seçimi, update/status; bash ve pwsh çıktıları karşılaştırılır)
         run: bash scripts/olaf-install-test.sh
 
+      - name: Pano, ortak bilgi, token bütçesi, istatistik (bash ve pwsh karşılaştırılır)
+        run: bash scripts/olaf-features-test.sh
+
       - name: Tek komutla kurulum (install.sh, bu commit'ten)
         run: |
           set -e
@@ -89,6 +92,10 @@ jobs:
       - name: olaf-init smoke (Windows PowerShell 5.1)
         shell: pwsh
         run: ./.github/ci/smoke-olaf-init.ps1 -Runner powershell
+
+      - name: Pano, ortak bilgi, token bütçesi, istatistik (Windows PowerShell 5.1)
+        shell: powershell
+        run: ./.github/ci/smoke-features.ps1 -Exe powershell
 
       - name: Tek komutla kurulum (install.ps1, Windows PowerShell 5.1 + iex)
         shell: powershell

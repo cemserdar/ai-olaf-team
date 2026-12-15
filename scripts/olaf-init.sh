@@ -672,7 +672,8 @@ cp -f "$OLAF_CENTRAL_DIR/workflows/"*.md "$TARGET_DIR/.olaf/workflows/"
 
 # Worktree, hafıza sorgu ve commit koruma betikleri: .olaf/scripts/
 mkdir -p "$TARGET_DIR/.olaf/scripts"
-for s in olaf-worktree.sh olaf-worktree.ps1 olaf-query-memory.sh olaf-query-memory.ps1 olaf-token-report.sh olaf-token-report.ps1 olaf-status.sh olaf-status.ps1 olaf-pre-commit-guard.sh; do
+for s in olaf-worktree.sh olaf-worktree.ps1 olaf-query-memory.sh olaf-query-memory.ps1 olaf-token-report.sh olaf-token-report.ps1 olaf-status.sh olaf-status.ps1 olaf-pre-commit-guard.sh \
+         olaf-board.sh olaf-board.ps1 olaf-budget.sh olaf-budget.ps1 olaf-knowledge.sh olaf-knowledge.ps1 olaf-stats.sh olaf-stats.ps1; do
     if [ -f "$OLAF_CENTRAL_DIR/scripts/$s" ]; then
         cp -f "$OLAF_CENTRAL_DIR/scripts/$s" "$TARGET_DIR/.olaf/scripts/$s"
     fi
@@ -921,6 +922,76 @@ remove_claude_agents() {
     rmdir "$TARGET_DIR/.claude" 2>/dev/null || true
 }
 
+# Claude Code kancaları: .claude/settings.local.json (Claude Code bu dosyayı zaten git dışında tutar)
+#   SessionStart: okunmamış oturum devrini bağlama ekler; UserPromptSubmit: token bütçesini denetler.
+#   Eşik altında kanca hiçbir şey yazmaz, yani mesaj başına token maliyeti yoktur.
+CLAUDE_HOOKS_CONTENT='{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.olaf/scripts/olaf-budget.sh\" --hook start"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.olaf/scripts/olaf-budget.sh\" --hook prompt"
+          }
+        ]
+      }
+    ]
+  }
+}'
+# update_claude_hooks write|remove : dosya yoksa Olaf'ınkini yazar; kullanıcının dosyası varsa
+# (ör. izin listesi) jq ile yalnızca Olaf kancalarını ekler/çıkarır, diğer ayarlara dokunmaz.
+update_claude_hooks() {
+    local mode="$1" f="$TARGET_DIR/.claude/settings.local.json" filter
+    if [ "$mode" = write ] && [ ! -f "$f" ]; then
+        mkdir -p "$TARGET_DIR/.claude"
+        printf '%s\n' "$CLAUDE_HOOKS_CONTENT" > "$f"
+        MANAGED_PATHS+=(".claude/settings.local.json")
+        echo -e "${COLOR_GREEN}   ✓ .claude/settings.local.json (token bütçesi ve oturum devri kancaları)${COLOR_RESET}"
+        return 0
+    fi
+    [ -f "$f" ] || return 0
+    if [ "$(cat "$f")" = "$CLAUDE_HOOKS_CONTENT" ]; then
+        if [ "$mode" = remove ]; then rm -f -- "${f:?}"; else MANAGED_PATHS+=(".claude/settings.local.json"); fi
+        return 0
+    fi
+    if ! command -v jq >/dev/null 2>&1; then
+        if [ "$mode" = write ] && ! grep -q 'olaf-budget.sh' "$f"; then
+            echo -e "${COLOR_YELLOW}   ⚠️  .claude/settings.local.json zaten var ve jq yok: token bütçesi kancası eklenmedi (README: Token bütçesi).${COLOR_RESET}"
+        fi
+        return 0
+    fi
+    filter='def strip: map(select(tostring | contains("olaf-budget.sh") | not));
+        .hooks = (.hooks // {})
+        | .hooks.SessionStart = ((.hooks.SessionStart // []) | strip)
+        | .hooks.UserPromptSubmit = ((.hooks.UserPromptSubmit // []) | strip)'
+    if [ "$mode" = write ]; then
+        filter="$filter"' | .hooks.SessionStart += $h.hooks.SessionStart | .hooks.UserPromptSubmit += $h.hooks.UserPromptSubmit'
+    fi
+    filter="$filter"' | if (.hooks.SessionStart | length) == 0 then del(.hooks.SessionStart) else . end
+        | if (.hooks.UserPromptSubmit | length) == 0 then del(.hooks.UserPromptSubmit) else . end
+        | if (.hooks | length) == 0 then del(.hooks) else . end'
+    if jq --argjson h "$CLAUDE_HOOKS_CONTENT" "$filter" "$f" > "$f.olaf-tmp" 2>/dev/null; then
+        if [ "$(jq -c . "$f.olaf-tmp")" = "{}" ]; then rm -f -- "${f:?}" "$f.olaf-tmp"; else mv "$f.olaf-tmp" "$f"; fi
+        [ "$mode" = write ] && echo -e "${COLOR_GREEN}   ✓ .claude/settings.local.json içine Olaf kancaları eklendi (diğer ayarlar korundu)${COLOR_RESET}"
+    else
+        rm -f -- "$f.olaf-tmp"
+        echo -e "${COLOR_YELLOW}   ⚠️  .claude/settings.local.json okunamadı (geçersiz JSON?); kancalar eklenmedi.${COLOR_RESET}"
+    fi
+    return 0
+}
+
 VSCODE_TASKS_CONTENT='{
   "version": "2.0.0",
   "tasks": [
@@ -1027,6 +1098,7 @@ if ide_selected antigravity; then
 fi
 
 # Yerel formatlar: önce eski çıktıyı temizle (ajan/profil değişmiş olabilir), sonra seçiliyse yeniden yaz
+if ! ide_selected claude; then update_claude_hooks remove; fi
 remove_claude_agents
 remove_gemini_agents
 remove_workflow_skills ".claude/skills"
@@ -1034,6 +1106,7 @@ remove_workflow_skills ".agents/skills"
 if ide_selected claude; then
     write_claude_agents
     write_workflow_skills ".claude/skills" "Claude Code slash komutları"
+    update_claude_hooks write
 fi
 if ide_selected gemini; then
     write_gemini_agents

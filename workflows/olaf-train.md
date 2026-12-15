@@ -41,6 +41,7 @@ Tespit edilen bulguları `.olaf/memory/project-brain.md` içine tam metin olarak
 - Docker, CI/CD ve çalışma ortamı değişkenleri
 
 ### ADIM 4: KURULU AJANLARIN SKILL DOSYALARINI DİNAMİK OLARAK YAZ
+> **Ortak bilgi:** Tespit ettiğin her ana teknoloji için önce `.olaf/scripts/olaf-knowledge.sh search <teknoloji>` çalıştır; önceki projelerden gelen ve bu projede de geçerli olan kuralları skills dosyasına taşı (yalnızca bu projede doğrulayabildiklerini).
 > **Token bütçesi:** Ajanları tek tek işle. Her ajan için çekirdek DNA'ya ek olarak eğitim ekini (`.olaf/base-agents/train/<NN>-<agent>-agent.md`) oku; bu ek yalnızca eğitimde kullanılır. Her skills dosyası **en fazla 4 KB** olsun: örnek ve yer tutucu metin değil, yalnızca bu projede gözlenen kısa ve kesin kurallar yaz. Şablondaki `## KEY:` başlıklarını koru (seçici sorgu bu başlıklarla çalışır).
 **Yalnızca `.olaf/agents.tsv` içinde listelenen (kurulu) ajanları işle**; listede olmayan ajanların maddelerini atla (profil ile kurulmamışlardır, token harcama). Her kurulu ajan için `.olaf/learned-skills/<agent>-skills.md` dosyasını aç ve ajanın ağzından o projeye özel öğrenilen kuralları yaz:
 

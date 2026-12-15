@@ -20,7 +20,12 @@ Amaç: her mesajda ve her ajan çağrısında modele yalnızca o adım için ger
 - Brief'e tüm brain/sprint kopyalanmaz; sorgu betiğiyle çekilen ilgili bölüm kopyalanır.
 
 ## Oturum devri (session handover)
-Sohbet uzadığında (yaklaşık 40 mesaj, IDE bağlam uyarısı ya da yanıtlar yavaşladığında):
+Sohbet uzadığında (yaklaşık 40 mesaj, IDE bağlam uyarısı, `[olaf-budget]` mesajı ya da yanıtlar yavaşladığında):
 1. `.olaf/memory/handover.md` dosyasını yaz (en fazla 300 kelime): hedef, biten işler, açık görevler (TASK no), alınan kararlar, sıradaki adım, açık dosyalar.
 2. Kullanıcıya yeni bir sohbet açmasını öner. Yeni sohbet yalnızca bu dosyayı okuyarak devam eder.
 3. Yeni oturum devri okuduktan sonra dosyanın başına `<!-- okundu: TARİH -->` ekler; bir sonraki devirde dosyanın üzerine yazılır.
+
+## Token bütçesi (`olaf-budget`)
+- Sınır `.olaf/config` içindedir: `budget.limit=100000` (token, `0` kapatır), `budget.warn=80` (sınırın yüzdesi).
+- Claude Code'da (`olaf-init --ide claude`) kanca her mesajda bağlamı ölçer: eşik altında sessizdir, uyarı eşiğinde bir kez `[olaf-budget]` notu ekler, sınır aşılınca devir talimatı verir. Bu not gelince kullanıcının mesajını yanıtla, sonra yukarıdaki devir adımlarını uygula. Yeni oturumda devir kendiliğinden bağlama eklenir ve okundu işaretlenir.
+- Diğer IDE'lerde: `.olaf/scripts/olaf-budget.sh` (Windows: `.ps1`) ölçebildiği bir oturum kaydı yoksa yaklaşık 40 mesaj kuralı geçerlidir.

@@ -808,7 +808,8 @@ foreach ($wf in $centralWorkflows) {
 # Worktree, hafıza sorgu ve commit koruma betikleri: .olaf/scripts/
 $olafScriptsDir = Join-Path $olafDir "scripts"
 New-Item -ItemType Directory -Force -Path $olafScriptsDir | Out-Null
-foreach ($s in @("olaf-worktree.ps1", "olaf-worktree.sh", "olaf-query-memory.ps1", "olaf-query-memory.sh", "olaf-token-report.ps1", "olaf-token-report.sh", "olaf-status.ps1", "olaf-status.sh", "olaf-pre-commit-guard.sh")) {
+foreach ($s in @("olaf-worktree.ps1", "olaf-worktree.sh", "olaf-query-memory.ps1", "olaf-query-memory.sh", "olaf-token-report.ps1", "olaf-token-report.sh", "olaf-status.ps1", "olaf-status.sh", "olaf-pre-commit-guard.sh",
+                  "olaf-board.sh", "olaf-board.ps1", "olaf-budget.sh", "olaf-budget.ps1", "olaf-knowledge.sh", "olaf-knowledge.ps1", "olaf-stats.sh", "olaf-stats.ps1")) {
     $src = Join-Path $olafCentralDir "scripts\$s"
     if (Test-Path -LiteralPath $src) {
         Copy-Item -LiteralPath $src -Destination (Join-Path $olafScriptsDir $s) -Force
@@ -1072,6 +1073,73 @@ function Remove-ClaudeAgents {
     Remove-DirIfEmpty (Join-Path $targetDir ".claude")
 }
 
+# Claude Code kancaları: .claude/settings.local.json (Claude Code bu dosyayı zaten git dışında tutar)
+#   SessionStart: okunmamış oturum devrini bağlama ekler; UserPromptSubmit: token bütçesini denetler.
+#   Eşik altında kanca hiçbir şey yazmaz, yani mesaj başına token maliyeti yoktur.
+$claudeHooksContent = @(
+    '{',
+    '  "hooks": {',
+    '    "SessionStart": [',
+    '      {',
+    '        "matcher": "startup|clear",',
+    '        "hooks": [',
+    '          {',
+    '            "type": "command",',
+    '            "command": "bash \"$CLAUDE_PROJECT_DIR/.olaf/scripts/olaf-budget.sh\" --hook start"',
+    '          }',
+    '        ]',
+    '      }',
+    '    ],',
+    '    "UserPromptSubmit": [',
+    '      {',
+    '        "hooks": [',
+    '          {',
+    '            "type": "command",',
+    '            "command": "bash \"$CLAUDE_PROJECT_DIR/.olaf/scripts/olaf-budget.sh\" --hook prompt"',
+    '          }',
+    '        ]',
+    '      }',
+    '    ]',
+    '  }',
+    '}'
+) -join "`n"
+
+# Update-ClaudeHooks write|remove : dosya yoksa Olaf'ınkini yazar; kullanıcının dosyası varsa
+# (ör. izin listesi) yalnızca Olaf kancalarını ekler/çıkarır, diğer ayarlara dokunmaz.
+function Update-ClaudeHooks([string]$mode) {
+    $f = Join-Path $targetDir ".claude/settings.local.json"
+    if ($mode -eq "write" -and -not (Test-Path -LiteralPath $f)) {
+        New-Item -ItemType Directory -Force -Path (Join-Path $targetDir ".claude") | Out-Null
+        [System.IO.File]::WriteAllText($f, "$claudeHooksContent`n", $utf8NoBom)
+        $managedPaths.Add(".claude/settings.local.json")
+        Write-Host "$cGreen   ✓ .claude/settings.local.json (token bütçesi ve oturum devri kancaları)$cReset"
+        return
+    }
+    if (-not (Test-Path -LiteralPath $f)) { return }
+    if (((Read-TextFile $f) -replace "`r`n", "`n").TrimEnd("`n") -eq $claudeHooksContent) {
+        if ($mode -eq "remove") { Remove-Item -LiteralPath $f -Force } else { $managedPaths.Add(".claude/settings.local.json") }
+        return
+    }
+    try { $json = (Read-TextFile $f) | ConvertFrom-Json } catch {
+        Write-Host "$cYellow   ⚠️  .claude/settings.local.json okunamadı (geçersiz JSON?); kancalar eklenmedi.$cReset"
+        return
+    }
+    if ($null -eq $json) { $json = New-Object psobject }
+    $ours = $claudeHooksContent | ConvertFrom-Json
+    if ($null -eq $json.hooks) { $json | Add-Member -NotePropertyName hooks -NotePropertyValue (New-Object psobject) -Force }
+    foreach ($ev in @("SessionStart", "UserPromptSubmit")) {
+        $kept = @()
+        if ($null -ne $json.hooks.$ev) { $kept = @($json.hooks.$ev | Where-Object { -not (($_ | ConvertTo-Json -Depth 20 -Compress).Contains("olaf-budget.sh")) }) }
+        if ($mode -eq "write") { $kept += @($ours.hooks.$ev) }
+        if ($kept.Count -gt 0) { $json.hooks | Add-Member -NotePropertyName $ev -NotePropertyValue $kept -Force }
+        elseif ($null -ne $json.hooks.PSObject.Properties[$ev]) { $json.hooks.PSObject.Properties.Remove($ev) }
+    }
+    if (@($json.hooks.PSObject.Properties).Count -eq 0) { $json.PSObject.Properties.Remove("hooks") }
+    if (@($json.PSObject.Properties).Count -eq 0) { Remove-Item -LiteralPath $f -Force; return }
+    [System.IO.File]::WriteAllText($f, (($json | ConvertTo-Json -Depth 20) + "`n"), $utf8NoBom)
+    if ($mode -eq "write") { Write-Host "$cGreen   ✓ .claude/settings.local.json içine Olaf kancaları eklendi (diğer ayarlar korundu)$cReset" }
+}
+
 $vscodeTasksContent = @(
     '{',
     '  "version": "2.0.0",',
@@ -1177,6 +1245,7 @@ if ($ideList -contains "antigravity") {
 }
 
 # Yerel formatlar: önce eski çıktıyı temizle (ajan/profil değişmiş olabilir), sonra seçiliyse yeniden yaz
+if ($ideList -notcontains "claude") { Update-ClaudeHooks "remove" }
 Remove-ClaudeAgents
 Remove-GeminiAgents
 Remove-WorkflowSkills ".claude/skills"
@@ -1184,6 +1253,7 @@ Remove-WorkflowSkills ".agents/skills"
 if ($ideList -contains "claude") {
     Write-ClaudeAgents
     Write-WorkflowSkills ".claude/skills" "Claude Code slash komutları"
+    Update-ClaudeHooks "write"
 }
 if ($ideList -contains "gemini") {
     Write-GeminiAgents

@@ -38,6 +38,9 @@ Tespit edilen her dosya grubu için ilgili ajanın `.olaf/learned-skills/<agent>
 1. Son commit ID'sini, tarihini ve commit mesajını dosyanın `GİT GEÇMİŞİ VE SON DEĞİŞİKLİKLER` bölümüne yaz.
 2. Varsa yeni açılan API endpoint'lerini veya veritabanı tablolarını mimari haritaya ekle.
 
+### ADIM 3b: PROJELER ARASI ORTAK BİLGİ
+Güncellenen kurallardan projeye özel olmayan, başka projelerde de geçerli olanlar varsa ortak bilgiye taşı: `.olaf/scripts/olaf-knowledge.sh promote <ajan> <bölüm>` ya da `olaf-knowledge.sh add <konu> <anahtar> --text "…"`. Proje adı ve gizli bilgi yazma.
+
 ### ADIM 4: KULLANICIYA GÜNCELLEME RAPORU VER
 Kullanıcıya hangi ajanların hafızasının güncellendiğini listeleyen kısa ve net bir Türkçe bildirim göster:
 - Güncellenen ajan skill dosyaları (örn: `@backend` -> `backend-skills.md`, `@db` -> `db-skills.md`)
