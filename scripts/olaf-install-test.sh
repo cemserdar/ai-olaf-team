@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# AI OLAF TEAM - Kurulum testleri (profil, model katmanı, sürüm, yerel formatlar)
+# AI OLAF TEAM - Kurulum testleri (profil, model seçimi, sürüm, yerel formatlar)
 # ==============================================================================
 # olaf-init / olaf-update / olaf-status betiklerini geçici git depolarında dener.
 # pwsh kuruluysa aynı senaryolar PowerShell sürümüyle de çalıştırılır ve iki
@@ -103,6 +103,41 @@ for impl in "${IMPLS[@]}"; do
     check "kullanıcının skill'i duruyor" '[ -f .claude/skills/benim/SKILL.md ]'
     check "CLAUDE.md kaldırıldı" '[ ! -f CLAUDE.md ]'
 
+    echo "== [$impl] I. Orkestratör / diğerleri / ajan bazında model seçimi =="
+    new_repo "i-$impl"; cd "$WORK/i-$impl" || exit 1
+    run_init "$impl" --ide agents,claude,gemini --model orchestrator=claude-opus-5-5,default=sonnet,docs=gemini-3-pro-preview,qa=small > out.log 2>&1; rc=$?
+    check "--model ile kurulum başarılı (rc=$rc)" '[ $rc -eq 0 ]'
+    check "config: orchestrator/default/ajan ayarları" 'grep -qx "model.orchestrator=claude-opus-5-5" .olaf/config && grep -qx "model.default=sonnet" .olaf/config && grep -qx "model.docs=gemini-3-pro-preview" .olaf/config && grep -qx "model.qa=small" .olaf/config'
+    check "Claude @pm gerçek model adıyla" 'grep -qx "model: claude-opus-5-5" .claude/agents/olaf-pm.md'
+    check "Claude @backend default (sonnet)" 'grep -qx "model: sonnet" .claude/agents/olaf-backend.md'
+    check "Claude @architect default'u alır (katalog large ezilir)" 'grep -qx "model: sonnet" .claude/agents/olaf-architect.md'
+    check "Claude @qa ajan ayarı small → haiku" 'grep -qx "model: haiku" .claude/agents/olaf-qa.md'
+    check "Claude @docs Gemini modeli → inherit" 'grep -qx "model: inherit" .claude/agents/olaf-docs.md'
+    check "/pm komutu orkestratör modeliyle" 'grep -qx "model: claude-opus-5-5" .claude/skills/pm/SKILL.md && grep -qx "model: claude-opus-5-5" .claude/skills/orchestrate-parallel/SKILL.md'
+    check "diğer komutlarda model satırı yok" '! grep -q "^model:" .claude/skills/report/SKILL.md'
+    check "16 Gemini alt ajanı" '[ "$(count .gemini/agents "olaf-*.md")" = 16 ]'
+    check "Gemini @docs gerçek model adıyla" 'grep -qx "model: gemini-3-pro-preview" .gemini/agents/olaf-docs.md'
+    check "Gemini @qa small → flash-lite" 'grep -qx "model: flash-lite" .gemini/agents/olaf-qa.md'
+    check "Gemini @backend Claude modeli → model satırı yok" '! grep -q "^model:" .gemini/agents/olaf-backend.md'
+    check "yabancı model uyarısı bir kez" '[ "$(grep -c "sonnet. bir gemini modeli değil" out.log)" = 1 ]'
+    check "agents.tsv etkin modelleri gösteriyor" 'grep -q "^pm	01	claude-opus-5-5	" .olaf/agents.tsv && grep -q "^docs	14	gemini-3-pro-preview	" .olaf/agents.tsv'
+    check "özet satırı modelleri gösteriyor" 'grep -q "orkestratör=claude-opus-5-5, diğerleri=sonnet" out.log'
+    check "Gemini dosyaları git dışında" '[ -z "$(git status --porcelain --untracked-files=all | grep -v out.log)" ]'
+    run_init "$impl" > out.log 2>&1
+    check "argümansız güncellemede seçimler korunur" 'grep -qx "model: claude-opus-5-5" .claude/agents/olaf-pm.md && grep -qx "model: haiku" .claude/agents/olaf-qa.md'
+    run_init "$impl" --model "default=,pm=small,qa=bad value!,yok=large" > out.log 2>&1
+    check "boş değer ayarı siler" '! grep -q "^model.default=" .olaf/config && grep -qx "model: opus" .claude/agents/olaf-architect.md'
+    check "pm=small orkestratör olarak kaydedilir" 'grep -qx "model.orchestrator=small" .olaf/config && grep -qx "model: haiku" .claude/skills/pm/SKILL.md'
+    check "geçersiz model adı reddedildi" 'grep -q "Geçersiz model adı" out.log && grep -qx "model.qa=small" .olaf/config'
+    check "bilinmeyen ajan uyarısı" 'grep -q "Bilinmeyen ajan, model ayarı yok sayıldı: yok" out.log'
+    printf '3\n0\ne\n\n-\n1\nclaude-haiku-5-5\n' | run_init "$impl" --models --profile minimal > out.log 2>&1; rc=$?
+    check "etkileşimli seçici başarılı (rc=$rc)" '[ $rc -eq 0 ] && grep -q "Model seçimleri .olaf/config dosyasına kaydedildi" out.log'
+    check "seçici: orkestratör small, default önerilene döndü" 'grep -qx "model.orchestrator=small" .olaf/config && ! grep -q "^model.default=" .olaf/config'
+    check "seçici: ajan bazında (Enter, '-', 1, model adı)" '! grep -q "^model.architect=" .olaf/config && ! grep -q "^model.backend=" .olaf/config && grep -qx "model.qa=large" .olaf/config && grep -qx "model.docs=claude-haiku-5-5" .olaf/config'
+    check "seçici sonrası alt ajanlar" 'grep -qx "model: opus" .claude/agents/olaf-architect.md && grep -qx "model: sonnet" .claude/agents/olaf-backend.md && grep -qx "model: opus" .claude/agents/olaf-qa.md && grep -qx "model: claude-haiku-5-5" .claude/agents/olaf-docs.md'
+    run_init "$impl" --ide agents > out.log 2>&1
+    check "gemini kapatılınca .gemini kaldırıldı" '[ ! -d .gemini ]'
+
     echo "== [$impl] G. Hatalı girdi =="
     run_init "$impl" --profile yok > out.log 2>&1; rc=$?
     check "bilinmeyen profil reddedildi" '[ $rc -ne 0 ] && grep -q "Bilinmeyen profil" out.log'
@@ -112,7 +147,7 @@ if [ "${#IMPLS[@]}" -eq 2 ]; then
     echo "== H. bash ve PowerShell aynı dosyaları üretiyor =="
     for impl in sh ps; do
         new_repo "h-$impl"; cd "$WORK/h-$impl" || exit 1
-        run_init "$impl" --profile web --add legal --ide all > /dev/null 2>&1
+        run_init "$impl" --profile web --add legal --ide all --model orchestrator=claude-opus-5-5,default=medium,docs=pro,qa=inherit > /dev/null 2>&1
     done
     cd "$WORK" || exit 1
     list() { (cd "$1" && find . -path ./.git -prune -o -type f -print | LC_ALL=C sort); }

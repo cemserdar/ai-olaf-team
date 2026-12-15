@@ -19,6 +19,8 @@ param(
     [string]$Agents = "",
     [string]$Add = "",
     [string]$Remove = "",
+    [string]$Model = "",
+    [switch]$Models,
     [Parameter(ValueFromRemainingArguments = $true)]
     [string[]]$RemainingArgs
 )
@@ -29,9 +31,9 @@ function Show-OlafHelp {
     Write-Host "--ide (virgülle birden fazla; all = hepsi, none = kökte dosya yok):"
     Write-Host "  agents      AGENTS.md yönlendirmesi (varsayılan; Antigravity, Cursor, Copilot, Cline, Codex okur)"
     Write-Host "  antigravity .agents/workflows/ altında /pm, /olaf-train gibi yerel slash komutları"
-    Write-Host "  claude      CLAUDE.md + .claude/agents/olaf-*.md (model katmanlı alt ajanlar) + .claude/skills/ (/pm vb.)"
+    Write-Host "  claude      CLAUDE.md + .claude/agents/olaf-*.md (ajan başına model) + .claude/skills/ (/pm vb.)"
     Write-Host "  skills      .agents/skills/<komut>/SKILL.md (Agent Skills standardı: Codex ve diğer araçlar)"
-    Write-Host "  gemini      GEMINI.md yönlendirmesi (Gemini CLI / Code Assist)"
+    Write-Host "  gemini      GEMINI.md yönlendirmesi + .gemini/agents/olaf-*.md (Gemini CLI alt ajanları, ajan başına model)"
     Write-Host "  copilot     .github/copilot-instructions.md yönlendirmesi"
     Write-Host "  vscode      .vscode/tasks.json içinde 'olaf-init' görevi"
     Write-Host ""
@@ -41,7 +43,13 @@ function Show-OlafHelp {
     Write-Host "--add legal,reporter     Mevcut seçime ajan ekle"
     Write-Host "--remove realtime        Mevcut seçimden ajan çıkar (öğrenilmiş hafızası silinmez)"
     Write-Host ""
-    Write-Host "Ajan başına model katmanı: .olaf/config içine örn. 'model.docs=large' yazın (small|medium|large|inherit)."
+    Write-Host ""
+    Write-Host "Model seçimi (.olaf/config içine kaydedilir, sonraki güncellemelerde korunur):"
+    Write-Host "--models                 Etkileşimli seçici: önce orkestratör (@pm), sonra diğer ajanlar, istersen tek tek"
+    Write-Host "--model orchestrator=opus,default=sonnet,docs=haiku"
+    Write-Host "                         orchestrator (= pm): /pm ve @pm; default: diğer tüm ajanlar; <ajan>: yalnızca o ajan"
+    Write-Host "                         Değer: small | medium | large | inherit | gerçek model adı (ör. claude-opus-5-5, gemini-3-pro-preview)"
+    Write-Host "                         Boş değer ayarı siler (ör. --model default=)"
 }
 
 # GNU tarzı argümanları da destekle (olaf-init.cmd / bash ile aynı kullanım)
@@ -60,6 +68,9 @@ if ($RemainingArgs) {
             '^--add=' { $Add = $a.Substring(6); continue }
             '^--remove$' { $Remove = $next; $i++; continue }
             '^--remove=' { $Remove = $a.Substring(9); continue }
+            '^--model$' { $Model = if ($Model) { "$Model,$next" } else { $next }; $i++; continue }
+            '^--model=' { $v = $a.Substring(8); $Model = if ($Model) { "$Model,$v" } else { $v }; continue }
+            '^--models$' { $Models = [switch]$true; continue }
             '^(--help|-h)$' { Show-OlafHelp; exit 0 }
             default { Write-Host "Bilinmeyen argüman: $a (yardım için --help)"; exit 1 }
         }
@@ -97,6 +108,7 @@ if ($supportsAnsi) {
     $cYellow = "$esc[33m"
     $cBlue = "$esc[34m"
     $cRed = "$esc[31m"
+    $cMagenta = "$esc[35m"
 } else {
     $cReset = ""
     $cBold = ""
@@ -105,6 +117,7 @@ if ($supportsAnsi) {
     $cYellow = ""
     $cBlue = ""
     $cRed = ""
+    $cMagenta = ""
 }
 
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
@@ -216,6 +229,7 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
 }
 $configFile = Join-Path $olafDir "config"
 $profilesFile = Join-Path $olafCentralDir "core\profiles.conf"
+$modelsFile = Join-Path $olafCentralDir "core\models.conf"
 
 # Katalog: anahtar, no, model, rol, açıklama
 $catalog = New-Object System.Collections.Generic.List[object]
@@ -238,6 +252,12 @@ function Set-ConfigValue([string]$key, [string]$value) {
     $lines = @(Read-Lines $configFile | Where-Object { $_ -and -not $_.StartsWith("$key=") })
     $lines += "$key=$value"
     [System.IO.File]::WriteAllText($configFile, (($lines -join "`n") + "`n"), $utf8NoBom)
+}
+function Remove-ConfigValue([string]$key) {
+    if (-not (Test-Path -LiteralPath $configFile)) { return }
+    $lines = @(Read-Lines $configFile | Where-Object { $_ -and -not $_.StartsWith("$key=") })
+    $text = if ($lines.Count -gt 0) { ($lines -join "`n") + "`n" } else { "" }
+    [System.IO.File]::WriteAllText($configFile, $text, $utf8NoBom)
 }
 function Get-ProfileList([string]$name) {
     foreach ($line in (Read-Lines $profilesFile)) {
@@ -284,11 +304,147 @@ if (($Add -or $Remove) -and $selectedProfile -ne "custom") {
     if ($profileCsv -ne $selectedCsv) { $selectedProfile = "custom" }
 }
 
-# Ajanın etkin model katmanı: .olaf/config içindeki model.<ajan> > katalog
+# 2a-2. MODEL SEÇİMİ
+# Öncelik: @pm → model.pm > model.orchestrator > katalog; diğerleri → model.<ajan> > model.default > katalog
+# Değer: small | medium | large | inherit | gerçek model adı. Araca göre çeviri: core/models.conf
 function Get-AgentTier([string]$key) {
-    $over = Get-ConfigValue "model.$key"
-    if ($over) { return $over }
+    if ($key -eq "pm") {
+        $v = Get-ConfigValue "model.pm"
+        if (-not $v) { $v = Get-ConfigValue "model.orchestrator" }
+    } else {
+        $v = Get-ConfigValue "model.$key"
+        if (-not $v) { $v = Get-ConfigValue "model.default" }
+    }
+    if ($v) { return $v }
     return (Get-CatalogEntry $key).Tier
+}
+
+function Test-ModelValue([string]$value) {
+    return ($value -cmatch '^[A-Za-z0-9._:/@\[\]-]*$')
+}
+
+# orchestrator|pm → model.orchestrator, default → model.default, <ajan> → model.<ajan>; boş değer siler
+function Set-AgentModel([string]$key, [string]$value) {
+    if (@("orchestrator", "orkestrator", "pm") -contains $key) {
+        $key = "orchestrator"; Remove-ConfigValue "model.pm"
+    } elseif (@("default", "others", "diger") -contains $key) {
+        $key = "default"
+    } elseif ($catalogKeys -notcontains $key) {
+        Write-Host "$cYellow⚠️  Bilinmeyen ajan, model ayarı yok sayıldı: $key$cReset"
+        return
+    }
+    if (-not (Test-ModelValue $value)) {
+        Write-Host "$cYellow⚠️  Geçersiz model adı yok sayıldı: $value$cReset"
+        return
+    }
+    if ($value) { Set-ConfigValue "model.$key" $value } else { Remove-ConfigValue "model.$key" }
+}
+
+if ($Model) {
+    foreach ($pair in ($Model -split ',')) {
+        $pair = $pair -replace '[@ ]', ''
+        if (-not $pair) { continue }
+        $eq = $pair.IndexOf('=')
+        if ($eq -lt 0) {
+            Write-Host "$cYellow⚠️  --model biçimi ajan=model olmalı, yok sayıldı: $pair$cReset"
+            continue
+        }
+        Set-AgentModel $pair.Substring(0, $eq) $pair.Substring($eq + 1)
+    }
+}
+
+# Etkileşimli seçici (--models). Girdi yönlendirilmişse stdin'den okunur.
+function Read-OlafLine {
+    if ([Console]::IsInputRedirected) {
+        $l = [Console]::In.ReadLine()
+        if ($null -eq $l) { return "" }
+        return $l
+    }
+    return (Read-Host)
+}
+function Read-ModelChoice([string]$label, [string]$current, [bool]$allowReset) {
+    Write-Host "$cBold$label$cReset (şu an: $cCyan$current$cReset)"
+    Write-Host "   1) large   en güçlü   (Claude: opus,   Gemini: pro)"
+    Write-Host "   2) medium  dengeli    (Claude: sonnet, Gemini: flash)"
+    Write-Host "   3) small   hızlı/ucuz (Claude: haiku,  Gemini: flash-lite)"
+    Write-Host "   4) inherit IDE'de seçili ana model"
+    if ($allowReset) { Write-Host "   0) önerilen (her ajanın kendi katmanı)" }
+    Write-Host "   ya da model adını yazın (ör. claude-opus-5-5, sonnet, gemini-3-pro-preview); Enter = değiştirme"
+    while ($true) {
+        Write-Host -NoNewline "   > "
+        $ans = (Read-OlafLine) -replace ' ', ''
+        switch ($ans) {
+            "" { return "-" }
+            "1" { return "large" }
+            "2" { return "medium" }
+            "3" { return "small" }
+            "4" { return "inherit" }
+        }
+        if ($ans -eq "0") {
+            if ($allowReset) { return "" }
+            Write-Host "   Geçersiz seçim."
+            continue
+        }
+        if (Test-ModelValue $ans) { return $ans }
+        Write-Host "   Geçersiz model adı."
+    }
+}
+
+if ($Models) {
+    Write-Host "`n$cMagenta$cBold🧠 MODEL SEÇİMİ$cReset"
+    $ans = Read-ModelChoice "Orkestratör (@pm, /pm) modeli" (Get-AgentTier "pm") $false
+    if ($ans -ne "-") { Set-AgentModel "orchestrator" $ans }
+    $curDefault = Get-ConfigValue "model.default"
+    if (-not $curDefault) { $curDefault = "önerilen" }
+    $ans = Read-ModelChoice "Diğer tüm ajanların modeli" $curDefault $true
+    if ($ans -ne "-") { Set-AgentModel "default" $ans }
+    Write-Host -NoNewline "Ajanları tek tek ayarlamak ister misiniz? [e/H] "
+    $ans = Read-OlafLine
+    if (@("e", "E", "y", "Y", "evet", "yes") -contains $ans) {
+        Write-Host "   Her ajan için: Enter = değiştirme, 1-4 veya model adı, '-' = genel ayara dön"
+        foreach ($k in $selectedAgents) {
+            if ($k -eq "pm") { continue }
+            Write-Host -NoNewline ("   @{0,-9} [{1}] > " -f $k, (Get-AgentTier $k))
+            $ans = (Read-OlafLine) -replace ' ', ''
+            switch ($ans) {
+                "" { }
+                "-" { Set-AgentModel $k "" }
+                "1" { Set-AgentModel $k "large" }
+                "2" { Set-AgentModel $k "medium" }
+                "3" { Set-AgentModel $k "small" }
+                "4" { Set-AgentModel $k "inherit" }
+                default { Set-AgentModel $k $ans }
+            }
+        }
+    }
+    Write-Host "$cGreen✓ Model seçimleri .olaf/config dosyasına kaydedildi.$cReset"
+}
+
+# Model değerini bir aracın anlayacağı ada çevirir. Katman → core/models.conf;
+# başka bir model ailesine ait ad (ör. Claude için gemini-*) → inherit (aracın ana modeli)
+function Get-ModelFamily([string]$value) {
+    $v = $value.ToLowerInvariant()
+    if ($v -match '^(haiku|sonnet|opus|fable)' -or $v -eq "best" -or $v -match 'claude|anthropic') { return "claude" }
+    if ($v -match '^(gemini|gemma|auto-)' -or @("pro", "flash", "flash-lite", "auto") -contains $v) { return "gemini" }
+    if ($v -match '^(gpt|o[0-9]|codex|chatgpt)') { return "openai" }
+    return "other"
+}
+$foreignWarned = @{}
+function Get-IdeModel([string]$ide, [string]$value) {
+    if (-not $value -or $value -eq "inherit") { return "inherit" }
+    if (@("small", "medium", "large") -contains $value) {
+        foreach ($line in (Read-Lines $modelsFile)) {
+            if ($line.StartsWith("$ide.$value=")) { return $line.Substring($ide.Length + $value.Length + 2).Trim() }
+        }
+        return "inherit"
+    }
+    $fam = Get-ModelFamily $value
+    if ($fam -eq "other" -or $fam -eq $ide) { return $value }
+    if (-not $foreignWarned.ContainsKey("$ide`:$value")) {
+        $foreignWarned["$ide`:$value"] = $true
+        Write-Host "$cYellow   ⚠️  '$value' bir $ide modeli değil; $ide tarafında ana model (inherit) kullanılacak.$cReset"
+    }
+    return "inherit"
 }
 
 # 2b. ELLE DEĞİŞTİRİLMİŞ DOSYALARIN YEDEĞİ (önceki kurulumun özetine göre)
@@ -623,7 +779,7 @@ if (Test-Path -LiteralPath $coreRules) {
 }
 # Kurulu ajanlar ve etkin model katmanları (ajanlar ve /pm burayı okur)
 $tsv = @(
-    "# Kurulu ajanlar (olaf-init üretir; model katmanını .olaf/config içinde model.<ajan>=small|medium|large ile değiştirin)",
+    "# Kurulu ajanlar (olaf-init üretir; modeli değiştirmek için: olaf-init --models veya --model <ajan>=<model>)",
     "# ajan`tno`tmodel`trol"
 )
 foreach ($k in $selectedAgents) {
@@ -793,18 +949,14 @@ function Get-WorkflowTitle([string]$path) {
     return $t.Replace('"', '')
 }
 
-# Model katmanını Claude Code takma adına çevirir
-function Get-ClaudeModel([string]$tier) {
-    switch ($tier) {
-        "small" { return "haiku" }
-        "medium" { return "sonnet" }
-        "large" { return "opus" }
-        default { return $tier }
-    }
-}
-
 # Agent Skills standardında (SKILL.md) slash komutları: <dizin>/<komut>/SKILL.md
 function Write-WorkflowSkills([string]$base, [string]$label) {
+    # Orkestratör modeli elle seçildiyse /pm ve /orchestrate-parallel o modelle çalışır (yalnızca Claude Code)
+    $modelLine = ""
+    if ($base -eq ".claude/skills" -and ((Get-ConfigValue "model.pm") -or (Get-ConfigValue "model.orchestrator"))) {
+        $om = Get-IdeModel "claude" (Get-AgentTier "pm")
+        if ($om -ne "inherit") { $modelLine = "model: $om" }
+    }
     foreach ($wf in $centralWorkflows) {
         $name = $wf.BaseName
         $file = Join-Path $targetDir "$base/$name/SKILL.md"
@@ -813,11 +965,14 @@ function Write-WorkflowSkills([string]$base, [string]$label) {
             continue
         }
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $file) | Out-Null
-        $content = @(
+        $head = @(
             "---",
             "name: $name",
             "description: `"AI Olaf Team /$name iş akışı — $(Get-WorkflowTitle $wf.FullName)`"",
-            "disable-model-invocation: true",
+            "disable-model-invocation: true"
+        )
+        if ($modelLine -and @("pm", "orchestrate-parallel") -contains $name) { $head += $modelLine }
+        $content = $head + @(
             "---",
             $olafMarkBegin,
             "``.olaf/workflows/$name.md`` dosyasını oku ve oradaki adımları sırasıyla uygula. Kullanıcının bu komutla birlikte yazdığı metni görevin girdisi olarak kullan. Genel protokol: ``.olaf/OLAF.md``.",
@@ -844,7 +999,21 @@ function Remove-WorkflowSkills([string]$base) {
     Remove-DirIfEmpty (Split-Path -Parent $dir)
 }
 
-# Claude Code alt ajanları: .claude/agents/olaf-<ajan>.md (ince yönlendirme + model katmanı)
+# Alt ajan gövdesi (Claude Code ve Gemini CLI aynı ince yönlendirmeyi kullanır)
+function Get-SubagentBody([string]$k, $e) {
+    return @(
+        $olafMarkBegin,
+        "Sen AI Olaf Team'in @$k ajanısın ($($e.Role)). İşe başlamadan önce sırayla oku ve uy:",
+        "1. ``.olaf/base-agents/$($e.Num)-$k-agent.md`` (rolün, kuralların, çıktı biçimin)",
+        "2. ``.olaf/learned-skills/$k-skills.md`` (bu projeye özel hafızan; büyükse yalnızca gereken bölümü oku)",
+        "3. ``.olaf/custom/$k.md`` (varsa; kullanıcının kalıcı ekleri)",
+        "4. Sana verilen görev brief'i (``.olaf/contexts/TASK-XX-brief.md``)",
+        "Genel protokol ``.olaf/OLAF.md`` dosyasındadır. Ana sohbetin geçmişini görmezsin; eksik bilgiyi bu dosyalardan al.",
+        $olafMarkEnd
+    )
+}
+
+# Claude Code alt ajanları: .claude/agents/olaf-<ajan>.md (ince yönlendirme + model)
 function Write-ClaudeAgents {
     $dir = Join-Path $targetDir ".claude/agents"
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
@@ -854,21 +1023,43 @@ function Write-ClaudeAgents {
             "---",
             "name: olaf-$k",
             "description: `"AI Olaf Team @$k ($($e.Role)). $($e.Desc)`"",
-            "model: $(Get-ClaudeModel (Get-AgentTier $k))",
-            "---",
-            $olafMarkBegin,
-            "Sen AI Olaf Team'in @$k ajanısın ($($e.Role)). İşe başlamadan önce sırayla oku ve uy:",
-            "1. ``.olaf/base-agents/$($e.Num)-$k-agent.md`` (rolün, kuralların, çıktı biçimin)",
-            "2. ``.olaf/learned-skills/$k-skills.md`` (bu projeye özel hafızan; büyükse yalnızca gereken bölümü oku)",
-            "3. ``.olaf/custom/$k.md`` (varsa; kullanıcının kalıcı ekleri)",
-            "4. Sana verilen görev brief'i (``.olaf/contexts/TASK-XX-brief.md``)",
-            "Genel protokol ``.olaf/OLAF.md`` dosyasındadır. Ana sohbetin geçmişini görmezsin; eksik bilgiyi bu dosyalardan al.",
-            $olafMarkEnd
-        ) -join "`n"
+            "model: $(Get-IdeModel "claude" (Get-AgentTier $k))",
+            "---"
+        ) + (Get-SubagentBody $k $e) -join "`n"
         [System.IO.File]::WriteAllText((Join-Path $dir "olaf-$k.md"), "$content`n", $utf8NoBom)
         $managedPaths.Add(".claude/agents/olaf-$k.md")
     }
-    Write-Host "$cGreen   ✓ .claude/agents/olaf-*.md ($($selectedAgents.Count) alt ajan, model katmanlı)$cReset"
+    Write-Host "$cGreen   ✓ .claude/agents/olaf-*.md ($($selectedAgents.Count) alt ajan, ajan başına model)$cReset"
+}
+
+# Gemini CLI alt ajanları: .gemini/agents/olaf-<ajan>.md (inherit ise model satırı yazılmaz)
+function Write-GeminiAgents {
+    $dir = Join-Path $targetDir ".gemini/agents"
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    foreach ($k in $selectedAgents) {
+        $e = Get-CatalogEntry $k
+        $m = Get-IdeModel "gemini" (Get-AgentTier $k)
+        $head = @(
+            "---",
+            "name: olaf-$k",
+            "description: `"AI Olaf Team @$k ($($e.Role)). $($e.Desc)`""
+        )
+        if ($m -ne "inherit") { $head += "model: $m" }
+        $content = $head + @("---") + (Get-SubagentBody $k $e) -join "`n"
+        [System.IO.File]::WriteAllText((Join-Path $dir "olaf-$k.md"), "$content`n", $utf8NoBom)
+        $managedPaths.Add(".gemini/agents/olaf-$k.md")
+    }
+    Write-Host "$cGreen   ✓ .gemini/agents/olaf-*.md ($($selectedAgents.Count) Gemini CLI alt ajanı)$cReset"
+}
+
+function Remove-GeminiAgents {
+    $dir = Join-Path $targetDir ".gemini/agents"
+    if (-not (Test-Path -LiteralPath $dir)) { return }
+    Get-ChildItem -LiteralPath $dir -Filter "olaf-*.md" -File | ForEach-Object {
+        if ((Read-TextFile $_.FullName).Contains($olafMarkBegin)) { Remove-Item -LiteralPath $_.FullName -Force }
+    }
+    Remove-DirIfEmpty $dir
+    Remove-DirIfEmpty (Join-Path $targetDir ".gemini")
 }
 
 function Remove-ClaudeAgents {
@@ -987,11 +1178,15 @@ if ($ideList -contains "antigravity") {
 
 # Yerel formatlar: önce eski çıktıyı temizle (ajan/profil değişmiş olabilir), sonra seçiliyse yeniden yaz
 Remove-ClaudeAgents
+Remove-GeminiAgents
 Remove-WorkflowSkills ".claude/skills"
 Remove-WorkflowSkills ".agents/skills"
 if ($ideList -contains "claude") {
     Write-ClaudeAgents
     Write-WorkflowSkills ".claude/skills" "Claude Code slash komutları"
+}
+if ($ideList -contains "gemini") {
+    Write-GeminiAgents
 }
 if ($ideList -contains "skills") {
     Write-WorkflowSkills ".agents/skills" "Agent Skills: Codex ve SKILL.md okuyan araçlar"
@@ -1173,10 +1368,14 @@ $bridgeSummary = @($managedPaths | ForEach-Object {
     elseif ($_ -like ".agents/skills/*") { ".agents/skills/" }
     elseif ($_ -like ".claude/agents/*") { ".claude/agents/" }
     elseif ($_ -like ".claude/skills/*") { ".claude/skills/" }
+    elseif ($_ -like ".gemini/agents/*") { ".gemini/agents/" }
     else { $_ }
 } | Select-Object -Unique) -join " "
 if (-not $bridgeSummary) { $bridgeSummary = "yok" }
 Write-Host "🌉 Kök Köprüler    : $cCyan$bridgeSummary$cReset (-Ide $Ide)"
+$modelOthers = Get-ConfigValue "model.default"
+if (-not $modelOthers) { $modelOthers = "ajana göre (önerilen)" }
+Write-Host "🧠 Modeller        : ${cCyan}orkestratör=$(Get-AgentTier "pm"), diğerleri=$modelOthers$cReset (değiştirmek için: olaf-init --models)"
 Write-Host "🛡️  Git İzolasyonu  : $cGreen Tam Korumalı (.olaf/.gitignore + .git/info/exclude; projenin .gitignore dosyasına dokunulmadı)$cReset"
 
 if ($suggestedProfile -and $selectedProfile -eq "full") {
