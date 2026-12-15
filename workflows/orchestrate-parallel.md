@@ -37,7 +37,7 @@ powershell -ExecutionPolicy Bypass -File .olaf/scripts/olaf-worktree.ps1 start T
 1. Her ajan YALNIZCA kendisine tahsis edilen dizinde çalışır:
    - Backend Ajanı: `.olaf/worktrees/task-01/`
    - Mobil Ajanı: `.olaf/worktrees/task-02/`
-2. Ajanlar kendi alanlarında kod yazar ve yerel commit'lerini atar.
+2. Ajanlar işe `.olaf/scripts/olaf-board.sh claim TASK-XX --agent <ajan>` ile başlar (worktree içinden de çalışır; iki ajan aynı görevi alamaz), kendi alanlarında kod yazar ve yerel commit'lerini atar. Yarıda bırakılan iş `olaf-board.sh handoff` ile devredilir.
 3. İş bittiğinde ajan, görevi `@devops`'a teslim eder: *"TASK-01 hazır, merge edilebilir."*
 
 ### ADIM 4: MERGE QUEUE, ÇAKIŞMA YÖNETİMİ VE SQUASH MERGE (@devops)
@@ -65,7 +65,7 @@ Bu komut arka planda sırasıyla:
    - `.olaf/worktrees/task-01` dizinini ve `task/task-01` branch'ini otomatik temizler.
 
 ### ADIM 5: BAĞIMLI GÖREVLERİN KİLİDİNİN AÇILMASI (@pm)
-1. `TASK-01` başarıyla merge edildiğinde, `.olaf/memory/active-sprint.md` güncellenir.
-2. `TASK-01`'in bitmesini bekleyen bağımlı işlerin kilidi açılır ve Adım 2 tekrarlanarak yeni worktree başlatılır.
+1. `TASK-01` başarıyla merge edildiğinde `.olaf/scripts/olaf-board.sh done TASK-01` çalıştırılır.
+2. Komutun "Kilidi açıldı" satırlarında listelenen bağımlı işler için Adım 2 tekrarlanarak yeni worktree başlatılır.
 3. Tüm DAG tamamlandığında `@pm` kullanıcıya yönetici özetini sunar.
 

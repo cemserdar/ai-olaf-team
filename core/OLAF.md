@@ -17,7 +17,8 @@ Model katmanı ve kurulu ajanlar: `.olaf/agents.tsv` (small/medium/large). Alt a
 | :--- | :--- |
 | Dosya/hafıza okuma, brief, oturum devri | `context-budget.md` |
 | Hafızaya yazma (skills, brain, sprint) | `memory-hygiene.md` |
-| Birden fazla ajanla planlama (`/pm`) | `parallel-execution.md` |
+| Birden fazla ajanla planlama (`/pm`), görev alma/devretme | `parallel-execution.md` |
+| Başka projelerden ders arama veya paylaşma | `memory-hygiene.md` |
 | Kullanıcıya soru sorma kararı, dosya/terminal aracı seçimi | `autonomy.md` |
 | Commit, stage, git işlemi | `git-isolation.md` |
 
@@ -25,4 +26,4 @@ Model katmanı ve kurulu ajanlar: `.olaf/agents.tsv` (small/medium/large). Alt a
 1. `.olaf/` klasörü ve `.olaf/managed-paths` içindeki köprü dosyaları asla commit edilmez (`git-isolation.md`).
 2. Kullanıcıya yalnızca görsel (UI/UX) ve yıkıcı (veri kaybı, API kıran) kararlar sorulur; gerisini `@pm` karara bağlar.
 3. Tam dosya yerine bölüm oku; aynı dosyayı aynı oturumda ikinci kez okuma.
-4. Sohbet uzadığında (yaklaşık 40 mesaj ya da IDE bağlam uyarısı) `/context-handover` ile devir yaz ve yeni sohbet öner.
+4. Sohbet uzadığında (yaklaşık 40 mesaj, IDE bağlam uyarısı ya da `[olaf-budget]` mesajı) `/context-handover` ile devir yaz ve yeni sohbet öner.

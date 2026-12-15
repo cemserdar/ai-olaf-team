@@ -32,6 +32,8 @@ Kullanıcıdan gelen yeni özellik, hata düzeltme, mimari değişiklik veya opt
    - Görevleri alt iş paketlerine (`TASK-01`, `TASK-02`...) böl.
    - **Bağımlılık Analizi Yap:** Birbirini bloklamayan görevleri belirle ve **paralel kulvarlara (Kulvar A: Backend, Kulvar B: Mobil vb.)** ayır.
    - Yalnızca teknik olarak birbirine bağımlı olan görevlere sıralı önkoşul (blocking dependency) tanımla.
+   - Satırları `.olaf/scripts/olaf-board.sh add` ile ekleyebilirsin; bağımlılık sütunu panonun kilit açma mantığını besler (`.olaf/rules/parallel-execution.md`).
+   - Yeni teknoloji veya bilinen zorluk varsa önce ortak bilgiye bak: `.olaf/scripts/olaf-knowledge.sh search <teknoloji>`.
 3. **Temiz Context Brief Hazırla (`/context-handover`):**
    - Her görev için `.olaf/templates/task-context-brief-template.md` şablonunu kullanarak `.olaf/contexts/TASK-XX-brief.md` dosyasını üret.
    - Dosya kapsamını (`READ ONLY` ve `WRITE ALLOWED`) netleştir; kapsam dışını yasakla.
@@ -85,7 +87,8 @@ Kulvarlardaki işler tamamlandığında entegrasyon ve denetim adımları devrey
 1. Görevde aktif rol alan her ajan, `.olaf/outputs/TASK-XX-output.md` çıktı manifestosunu eksiksiz doldurdu mu ve yalnızca izin verilen dosya kapsamı içinde kaldı mı?
 2. Görevde aktif rol alan her ajan, `.olaf/learned-skills/<agent>-skills.md` dosyasına yeni eklenen modelleri, kuralları veya dikkat edilmesi gereken noktaları yazdı mı?
 3. `.olaf/memory/project-brain.md` dosyasındaki teknoloji, entity veya endpoint listesi güncellendi mi?
-4. `.olaf/memory/active-sprint.md` içindeki görevlerin durumu "Tamamlandı" olarak işaretlendi mi?
+4. `.olaf/memory/active-sprint.md` içindeki görevlerin durumu "Tamamlandı" olarak işaretlendi mi? (`olaf-board.sh done TASK-XX`)
+5. Başka projelerde de işe yarayacak bir ders çıktıysa `olaf-knowledge.sh add` veya `promote` ile ortak bilgiye yazıldı mı?
 5. Sprint kapanıyorsa `/olaf-compact` çalıştırıldı mı? (Biten görevler arşive taşınır, hafıza dosyaları bütçeye iner.)
 6. Sohbet uzadıysa `/context-handover` ile oturum devri yazılıp kullanıcıya yeni sohbet önerildi mi?
 
