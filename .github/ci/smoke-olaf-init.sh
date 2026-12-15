@@ -68,7 +68,7 @@ grep -q "greenfield-demo" "$G/.olaf/memory/project-brain.md" || fail "greenfield
 echo "▶ Brownfield"
 B="$(new_repo brownfield-demo)"
 echo '{"name":"demo","dependencies":{"react":"18.0.0"}}' > "$B/package.json"
-git -C "$B" add package.json && git -C "$B" commit -qm init
+git -C "$B" add package.json && git -C "$B" -c user.name=CI -c user.email=ci@example.com commit -qm init
 run_init "$B" /tmp/olaf-brown.log
 check_common "$B" brownfield
 [ -f "$B/.olaf/memory/TRAINING_REQUIRED.flag" ] || fail "brownfield: TRAINING_REQUIRED.flag oluşmadı"
@@ -86,7 +86,7 @@ n=$(grep -c ">>> AI OLAF TEAM - LOCAL ISOLATION" "$B/.git/info/exclude")
 check_common "$B" güncelleme
 
 echo "▶ Pre-commit koruması"
-(cd "$B" && git add -f .olaf AGENTS.md && git commit -qm "deneme" >/dev/null 2>&1) || true
+(cd "$B" && git add -f .olaf AGENTS.md && git -c user.name=CI -c user.email=ci@example.com commit -qm "deneme" >/dev/null 2>&1) || true
 [ -z "$(git -C "$B" ls-files .olaf AGENTS.md)" ] || fail "pre-commit: Olaf dosyaları commit'e girdi"
 
 echo "▶ --ide all"

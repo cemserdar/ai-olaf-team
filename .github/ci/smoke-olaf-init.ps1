@@ -77,7 +77,7 @@ if (-not (Select-String -Path (Join-Path $g '.olaf/memory/project-brain.md') -Pa
 Write-Host "▶ [$Runner] Brownfield"
 $b = New-Repo 'brownfield-demo'
 Set-Content -Path (Join-Path $b 'package.json') -Value '{"name":"demo","dependencies":{"react":"18.0.0"}}'
-git -C $b add package.json; git -C $b commit -qm init
+git -C $b add package.json; git -C $b -c user.name=CI -c user.email=ci@example.com commit -qm init
 Run-Init $b
 Check-Common $b 'brownfield'
 if (-not (Test-Path (Join-Path $b '.olaf/memory/TRAINING_REQUIRED.flag'))) { Fail 'brownfield: TRAINING_REQUIRED.flag oluşmadı' }
