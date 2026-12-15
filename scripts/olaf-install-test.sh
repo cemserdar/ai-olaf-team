@@ -141,6 +141,24 @@ for impl in "${IMPLS[@]}"; do
     echo "== [$impl] G. Hatalı girdi =="
     run_init "$impl" --profile yok > out.log 2>&1; rc=$?
     check "bilinmeyen profil reddedildi" '[ $rc -ne 0 ] && grep -q "Bilinmeyen profil" out.log'
+
+    echo "== [$impl] J. Git kancaları =="
+    new_repo "j-$impl"; cd "$WORK/j-$impl" || exit 1
+    git config user.email t@t; git config user.name t
+    echo a > a.txt; git add a.txt; git commit -qm ilk > /dev/null 2>&1
+    # Eski sürümün kancaları: pre-commit '|| true', post-commit sed (yeniden kurulumda güncellenmeli)
+    mkdir -p .git/hooks
+    printf '#!/usr/bin/env bash\n# >>> AI OLAF TEAM POST-COMMIT SYNC >>>\necho eski\n# <<< AI OLAF TEAM POST-COMMIT SYNC <<<\n' > .git/hooks/post-commit
+    run_init "$impl" > /dev/null 2>&1
+    check "post-commit bloğu güncellendi" '! grep -q "echo eski" .git/hooks/post-commit && grep -q ENVIRON .git/hooks/post-commit'
+    echo b >> a.txt; git add a.txt; git commit -qm 'feat(api): a/b & c\1' > /dev/null 2>&1
+    check "özel karakterli commit mesajı beyne yazıldı" 'grep -qF "Son Commit Mesajı: feat(api): a/b & c\1" .olaf/memory/project-brain.md'
+    n0=$(git rev-list --count HEAD)
+    git add -f .olaf/config > /dev/null 2>&1; git commit -qm yalnizca-olaf > out.log 2>&1; rc=$?
+    check "yalnızca Olaf dosyası varken commit iptal edildi (boş commit yok)" '[ $rc -ne 0 ] && [ "$(git rev-list --count HEAD)" = "$n0" ] && grep -q "iptal" out.log'
+    echo c >> a.txt; git add a.txt; git add -f .olaf/config > /dev/null 2>&1; git commit -qm karisik > /dev/null 2>&1
+    check "karışık commit: Olaf dosyası çıkarıldı, kod commit edildi" '[ "$(git rev-list --count HEAD)" = "$((n0 + 1))" ] && ! git show --name-only HEAD | grep -q "^.olaf/"'
+    cd "$WORK" || exit 1
 done
 
 if [ "${#IMPLS[@]}" -eq 2 ]; then

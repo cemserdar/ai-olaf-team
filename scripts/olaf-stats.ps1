@@ -124,7 +124,7 @@ if ($count.Count -eq 0) { Write-Output "  Henüz biten görev yok."; exit 0 }
 $list = [System.Collections.Generic.List[object]]::new()
 foreach ($k in $count.Keys) { $list.Add([pscustomobject]@{ a = $k; n = $count[$k] }) }
 $list.Sort([System.Comparison[object]] { param($x, $y) if ($x.n -ne $y.n) { return $y.n.CompareTo($x.n) }; return [string]::CompareOrdinal($x.a, $y.a) })
-Write-Output '  ajan            görev     ~token/çağrı'
+Write-Output '  ajan            görev ~Olaf yükü/çağrı'
 foreach ($e in $list) {
     $dna = [int64]0
     $agentFiles = @(Get-ChildItem -Path (Join-Path $Root ".olaf/base-agents") -Filter "??-$($e.a)-agent.md" -File -ErrorAction SilentlyContinue)
@@ -132,5 +132,5 @@ foreach ($e in $list) {
     $sk = [int64]0; $skf = Join-Path $Root ".olaf/learned-skills/$($e.a)-skills.md"; if (Test-Path -LiteralPath $skf) { $sk = (Get-Item -LiteralPath $skf).Length }
     Write-Output ("  {0,-14} {1,6} {2,16}" -f "@$($e.a)", $e.n, [math]::Floor(($dna + $sk) * 10 / 32))
 }
-Write-Output "  (~token/çağrı: ajan DNA + skills, brief ve kod hariç; ~3,2 bayt = 1 token)"
+Write-Output "  (~Olaf yükü: yalnızca ajan DNA + skills, ~3,2 bayt = 1 token. Gerçek çağrı IDE sistem istemi, araçlar, brief ve kodla çok daha büyüktür; Claude Code'da yukarıdaki gerçek kullanıma bakın.)"
 exit 0

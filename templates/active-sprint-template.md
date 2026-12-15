@@ -9,7 +9,6 @@
 ## KEY: task-board
 | Kulvar / Faz | Görev ID | Açıklama | Ajan | Bağımlılık | Mod | Durum | Çıktı |
 | :--- | :--- | :--- | :--- | :--- | :--- | :---: | :--- |
-| Faz 1 | `TASK-01` | (örnek satır, planlamada değiştir) | `@ba` | - | Paralel | Bekliyor | - |
 
 ## KEY: communication-notes
 - -
