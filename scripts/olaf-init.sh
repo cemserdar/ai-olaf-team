@@ -9,6 +9,7 @@
 set -e
 
 # Kullanım: olaf-init [--ide <liste>] [--profile <ad> | --agents <liste>] [--add <liste>] [--remove <liste>]
+#                   [--models] [--model orchestrator=<m>,default=<m>,<ajan>=<m>]
 #   Varsayılan: tüm ajanlar ve yalnızca AGENTS.md (kısa bir yönlendirme). Diğer her şey .olaf/ içindedir.
 #   Seçimler .olaf/config dosyasına kaydedilir; olaf-update aynı seçimleri kullanır.
 IDE_ARG=""
@@ -16,15 +17,17 @@ PROFILE_ARG=""
 AGENTS_ARG=""
 ADD_ARG=""
 REMOVE_ARG=""
+MODEL_ARG=""
+MODELS_INTERACTIVE=false
 print_help() {
     echo "Kullanım: olaf-init [--ide <liste>] [--profile <ad> | --agents <liste>] [--add <liste>] [--remove <liste>]"
     echo ""
     echo "--ide (virgülle birden fazla; all = hepsi, none = kökte dosya yok):"
     echo "  agents      AGENTS.md yönlendirmesi (varsayılan; Antigravity, Cursor, Copilot, Cline, Codex okur)"
     echo "  antigravity .agents/workflows/ altında /pm, /olaf-train gibi yerel slash komutları"
-    echo "  claude      CLAUDE.md + .claude/agents/olaf-*.md (model katmanlı alt ajanlar) + .claude/skills/ (/pm vb.)"
+    echo "  claude      CLAUDE.md + .claude/agents/olaf-*.md (ajan başına model) + .claude/skills/ (/pm vb.)"
     echo "  skills      .agents/skills/<komut>/SKILL.md (Agent Skills standardı: Codex ve diğer araçlar)"
-    echo "  gemini      GEMINI.md yönlendirmesi (Gemini CLI / Code Assist)"
+    echo "  gemini      GEMINI.md yönlendirmesi + .gemini/agents/olaf-*.md (Gemini CLI alt ajanları, ajan başına model)"
     echo "  copilot     .github/copilot-instructions.md yönlendirmesi"
     echo "  vscode      .vscode/tasks.json içinde 'olaf-init' görevi"
     echo ""
@@ -34,7 +37,13 @@ print_help() {
     echo "--add legal,reporter     Mevcut seçime ajan ekle"
     echo "--remove realtime        Mevcut seçimden ajan çıkar (öğrenilmiş hafızası silinmez)"
     echo ""
-    echo "Ajan başına model katmanı: .olaf/config içine örn. 'model.docs=large' yazın (small|medium|large|inherit)."
+    echo ""
+    echo "Model seçimi (.olaf/config içine kaydedilir, sonraki güncellemelerde korunur):"
+    echo "--models                 Etkileşimli seçici: önce orkestratör (@pm), sonra diğer ajanlar, istersen tek tek"
+    echo "--model orchestrator=opus,default=sonnet,docs=haiku"
+    echo "                         orchestrator (= pm): /pm ve @pm; default: diğer tüm ajanlar; <ajan>: yalnızca o ajan"
+    echo "                         Değer: small | medium | large | inherit | gerçek model adı (ör. claude-opus-5-5, gemini-3-pro-preview)"
+    echo "                         Boş değer ayarı siler (ör. --model default=)"
 }
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -48,6 +57,9 @@ while [ $# -gt 0 ]; do
         --add=*) ADD_ARG="${1#--add=}"; shift ;;
         --remove) REMOVE_ARG="${2:-}"; shift 2 ;;
         --remove=*) REMOVE_ARG="${1#--remove=}"; shift ;;
+        --model) MODEL_ARG="${MODEL_ARG:+$MODEL_ARG,}${2:-}"; shift 2 ;;
+        --model=*) MODEL_ARG="${MODEL_ARG:+$MODEL_ARG,}${1#--model=}"; shift ;;
+        --models) MODELS_INTERACTIVE=true; shift ;;
         -h|--help) print_help; exit 0 ;;
         *) echo "Bilinmeyen argüman: $1 (yardım için --help)"; exit 1 ;;
     esac
@@ -144,6 +156,7 @@ OLAF_VERSION="$(tr -d '[:space:]' < "$OLAF_CENTRAL_DIR/VERSION" 2>/dev/null || t
 OLAF_COMMIT="$(git -C "$OLAF_CENTRAL_DIR" rev-parse --short HEAD 2>/dev/null || echo "-")"
 CATALOG_FILE="$OLAF_CENTRAL_DIR/core/agents.tsv"
 PROFILES_FILE="$OLAF_CENTRAL_DIR/core/profiles.conf"
+MODELS_FILE="$OLAF_CENTRAL_DIR/core/models.conf"
 CONFIG_FILE="$TARGET_DIR/.olaf/config"
 OLAF_DIR="$TARGET_DIR/.olaf"
 
@@ -175,6 +188,12 @@ config_set() {
         mv "$CONFIG_FILE.olaf-tmp" "$CONFIG_FILE"
     fi
     printf '%s=%s\n' "$key" "$val" >> "$CONFIG_FILE"
+}
+
+config_unset() {
+    [ -f "$CONFIG_FILE" ] || return 0
+    grep -v "^$1=" "$CONFIG_FILE" > "$CONFIG_FILE.olaf-tmp" || true
+    mv "$CONFIG_FILE.olaf-tmp" "$CONFIG_FILE"
 }
 
 # Ajan seçimi: --agents > --profile > kayıtlı seçim > full; ardından --add / --remove
@@ -224,12 +243,148 @@ if [ -n "$ADD_ARG$REMOVE_ARG" ] && [ "$SELECTED_PROFILE" != "custom" ]; then
 fi
 is_selected() { in_list "$1" "$SELECTED_CSV"; }
 
-# Ajanın etkin model katmanı: .olaf/config içindeki model.<ajan> > katalog
+# 2a-2. MODEL SEÇİMİ
+# Öncelik: @pm → model.pm > model.orchestrator > katalog; diğerleri → model.<ajan> > model.default > katalog
+# Değer: small | medium | large | inherit | gerçek model adı. Araca göre çeviri: core/models.conf
 agent_tier() {
-    local i over
-    over="$(config_get "model.$1")"
-    if [ -n "$over" ]; then echo "$over"; return; fi
+    local i v
+    if [ "$1" = "pm" ]; then
+        v="$(config_get model.pm)"; [ -n "$v" ] || v="$(config_get model.orchestrator)"
+    else
+        v="$(config_get "model.$1")"; [ -n "$v" ] || v="$(config_get model.default)"
+    fi
+    if [ -n "$v" ]; then echo "$v"; return; fi
     i="$(cat_index "$1")" && echo "${CAT_TIERS[$i]}"
+}
+
+valid_model_value() {
+    case "$1" in
+        *[!A-Za-z0-9._:/@\[\]-]*) return 1 ;;
+    esac
+    return 0
+}
+
+# orchestrator|pm → model.orchestrator, default → model.default, <ajan> → model.<ajan>; boş değer siler
+set_model() {
+    local key="$1" val="$2"
+    case "$key" in
+        orchestrator|orkestrator|pm) key="orchestrator"; config_unset model.pm ;;
+        default|others|diger) key="default" ;;
+        *)
+            if ! cat_index "$key" >/dev/null; then
+                echo -e "${COLOR_YELLOW}⚠️  Bilinmeyen ajan, model ayarı yok sayıldı: $key${COLOR_RESET}"
+                return 0
+            fi ;;
+    esac
+    if ! valid_model_value "$val"; then
+        echo -e "${COLOR_YELLOW}⚠️  Geçersiz model adı yok sayıldı: $val${COLOR_RESET}"
+        return 0
+    fi
+    if [ -z "$val" ]; then config_unset "model.$key"; else config_set "model.$key" "$val"; fi
+}
+
+if [ -n "$MODEL_ARG" ]; then
+    OLD_IFS="$IFS"; IFS=','
+    for pair in $MODEL_ARG; do
+        IFS="$OLD_IFS"
+        pair="$(echo "$pair" | tr -d ' @')"
+        [ -n "$pair" ] || continue
+        case "$pair" in
+            *=*) set_model "${pair%%=*}" "${pair#*=}" ;;
+            *) echo -e "${COLOR_YELLOW}⚠️  --model biçimi ajan=model olmalı, yok sayıldı: $pair${COLOR_RESET}" ;;
+        esac
+    done
+    IFS="$OLD_IFS"
+fi
+
+# Etkileşimli seçici (--models). Girdi stdin'den okunur; tek komutlu kurulum /dev/tty bağlar.
+ASKED_MODEL=""
+ask_model() {   # ask_model <soru> <şu anki> <boş=öneriye dön izni: yes|no>
+    local label="$1" cur="$2" reset="$3" ans=""
+    echo -e "${COLOR_BOLD}$label${COLOR_RESET} (şu an: ${COLOR_CYAN}$cur${COLOR_RESET})"
+    echo "   1) large   en güçlü   (Claude: opus,   Gemini: pro)"
+    echo "   2) medium  dengeli    (Claude: sonnet, Gemini: flash)"
+    echo "   3) small   hızlı/ucuz (Claude: haiku,  Gemini: flash-lite)"
+    echo "   4) inherit IDE'de seçili ana model"
+    [ "$reset" = yes ] && echo "   0) önerilen (her ajanın kendi katmanı)"
+    echo "   ya da model adını yazın (ör. claude-opus-5-5, sonnet, gemini-3-pro-preview); Enter = değiştirme"
+    while :; do
+        printf '   > '
+        IFS= read -r ans || ans=""
+        ans="$(echo "$ans" | tr -d ' ')"
+        case "$ans" in
+            '') ASKED_MODEL="-"; return 0 ;;
+            1) ASKED_MODEL="large" ;;
+            2) ASKED_MODEL="medium" ;;
+            3) ASKED_MODEL="small" ;;
+            4) ASKED_MODEL="inherit" ;;
+            0) if [ "$reset" = yes ]; then ASKED_MODEL=""; else echo "   Geçersiz seçim."; continue; fi ;;
+            *) if valid_model_value "$ans"; then ASKED_MODEL="$ans"; else echo "   Geçersiz model adı."; continue; fi ;;
+        esac
+        return 0
+    done
+}
+
+if $MODELS_INTERACTIVE; then
+    echo -e "\n${COLOR_MAGENTA}${COLOR_BOLD}🧠 MODEL SEÇİMİ${COLOR_RESET}"
+    ask_model "Orkestratör (@pm, /pm) modeli" "$(agent_tier pm)" no
+    [ "$ASKED_MODEL" = "-" ] || set_model orchestrator "$ASKED_MODEL"
+    CUR_DEFAULT="$(config_get model.default)"
+    ask_model "Diğer tüm ajanların modeli" "${CUR_DEFAULT:-önerilen}" yes
+    [ "$ASKED_MODEL" = "-" ] || set_model default "$ASKED_MODEL"
+    printf "Ajanları tek tek ayarlamak ister misiniz? [e/H] "
+    IFS= read -r ans || ans=""
+    case "$ans" in
+        e|E|y|Y|evet|yes)
+            echo "   Her ajan için: Enter = değiştirme, 1-4 veya model adı, '-' = genel ayara dön"
+            for key in "${SELECTED_AGENTS[@]}"; do
+                [ "$key" = "pm" ] && continue
+                printf '   @%-9s [%s] > ' "$key" "$(agent_tier "$key")"
+                IFS= read -r ans || ans=""
+                ans="$(echo "$ans" | tr -d ' ')"
+                case "$ans" in
+                    '') ;;
+                    -) set_model "$key" "" ;;
+                    1) set_model "$key" large ;;
+                    2) set_model "$key" medium ;;
+                    3) set_model "$key" small ;;
+                    4) set_model "$key" inherit ;;
+                    *) set_model "$key" "$ans" ;;
+                esac
+            done ;;
+    esac
+    echo -e "${COLOR_GREEN}✓ Model seçimleri .olaf/config dosyasına kaydedildi.${COLOR_RESET}"
+fi
+
+# Model değerini bir aracın anlayacağı ada çevirir. Katman → core/models.conf;
+# başka bir model ailesine ait ad (ör. Claude için gemini-*) → inherit (aracın ana modeli)
+model_family() {
+    case "$(echo "$1" | tr '[:upper:]' '[:lower:]')" in
+        haiku*|sonnet*|opus*|fable*|best|*claude*|*anthropic*) echo claude ;;
+        gemini*|gemma*|pro|flash|flash-lite|auto|auto-*) echo gemini ;;
+        gpt*|o[0-9]*|codex*|chatgpt*) echo openai ;;
+        *) echo other ;;
+    esac
+}
+# Sonuç IDE_MODEL değişkenine yazılır (uyarıların tekrarlanmaması için alt kabukta çağırmayın)
+FOREIGN_WARNED=""
+IDE_MODEL=""
+ide_model() {   # ide_model <claude|gemini> <değer>
+    local ide="$1" v="$2" m fam
+    case "$v" in
+        ''|inherit) IDE_MODEL="inherit"; return 0 ;;
+        small|medium|large)
+            m="$(sed -n "s/^$ide\.$v=//p" "$MODELS_FILE" 2>/dev/null | head -n 1)"
+            IDE_MODEL="${m:-inherit}"; return 0 ;;
+    esac
+    fam="$(model_family "$v")"
+    if [ "$fam" = other ] || [ "$fam" = "$ide" ]; then IDE_MODEL="$v"; return 0; fi
+    case " $FOREIGN_WARNED " in
+        *" $ide:$v "*) ;;
+        *) FOREIGN_WARNED="$FOREIGN_WARNED $ide:$v"
+           echo -e "${COLOR_YELLOW}   ⚠️  '$v' bir $ide modeli değil; $ide tarafında ana model (inherit) kullanılacak.${COLOR_RESET}" ;;
+    esac
+    IDE_MODEL="inherit"
 }
 
 # 2b. ELLE DEĞİŞTİRİLMİŞ DOSYALARIN YEDEĞİ (önceki kurulumun özetine göre)
@@ -498,7 +653,7 @@ if [ -f "$OLAF_CENTRAL_DIR/core/OLAF.md" ]; then
 fi
 # Kurulu ajanlar ve etkin model katmanları (ajanlar ve /pm burayı okur)
 {
-    printf '# Kurulu ajanlar (olaf-init üretir; model katmanını .olaf/config içinde model.<ajan>=small|medium|large ile değiştirin)\n'
+    printf '# Kurulu ajanlar (olaf-init üretir; modeli değiştirmek için: olaf-init --models veya --model <ajan>=<model>)\n'
     printf '# ajan\tno\tmodel\trol\n'
     for key in "${SELECTED_AGENTS[@]}"; do
         i="$(cat_index "$key")"
@@ -646,7 +801,15 @@ claude_model() {
 
 # Agent Skills standardında (SKILL.md) slash komutları: <dizin>/<komut>/SKILL.md
 write_workflow_skills() {
-    local base="$1" label="$2" wf name file
+    local base="$1" label="$2" wf name file model_line=""
+    # Orkestratör modeli elle seçildiyse /pm ve /orchestrate-parallel o modelle çalışır (yalnızca Claude Code)
+    if [ "$base" = ".claude/skills" ]; then
+        local om=""
+        if [ -n "$(config_get model.pm)$(config_get model.orchestrator)" ]; then
+            ide_model claude "$(agent_tier pm)"; om="$IDE_MODEL"
+        fi
+        [ -n "$om" ] && [ "$om" != inherit ] && model_line="model: $om"
+    fi
     for wf in "$OLAF_CENTRAL_DIR/workflows/"*.md; do
         name="$(basename "$wf" .md)"
         file="$TARGET_DIR/$base/$name/SKILL.md"
@@ -659,7 +822,7 @@ write_workflow_skills() {
 ---
 name: $name
 description: "AI Olaf Team /$name iş akışı — $(workflow_title "$wf")"
-disable-model-invocation: true
+disable-model-invocation: true$(case "$name" in pm|orchestrate-parallel) [ -n "$model_line" ] && printf '\n%s' "$model_line" ;; esac)
 ---
 $OLAF_MARK_BEGIN
 \`.olaf/workflows/$name.md\` dosyasını oku ve oradaki adımları sırasıyla uygula. Kullanıcının bu komutla birlikte yazdığı metni görevin girdisi olarak kullan. Genel protokol: \`.olaf/OLAF.md\`.
@@ -685,19 +848,10 @@ remove_workflow_skills() {
     rmdir "$(dirname "$base")" 2>/dev/null || true
 }
 
-# Claude Code alt ajanları: .claude/agents/olaf-<ajan>.md (ince yönlendirme + model katmanı)
-write_claude_agents() {
-    local dir="$TARGET_DIR/.claude/agents" key i file
-    mkdir -p "$dir"
-    for key in "${SELECTED_AGENTS[@]}"; do
-        i="$(cat_index "$key")"
-        file="$dir/olaf-$key.md"
-        cat > "$file" << AGENT_EOF
----
-name: olaf-$key
-description: "AI Olaf Team @$key (${CAT_ROLES[$i]}). ${CAT_DESCS[$i]}"
-model: $(claude_model "$(agent_tier "$key")")
----
+# Alt ajan gövdesi (Claude Code ve Gemini CLI aynı ince yönlendirmeyi kullanır)
+subagent_body() {   # subagent_body <ajan> <katalog-indeksi>
+    local key="$1" i="$2"
+    cat << AGENT_EOF
 $OLAF_MARK_BEGIN
 Sen AI Olaf Team'in @$key ajanısın (${CAT_ROLES[$i]}). İşe başlamadan önce sırayla oku ve uy:
 1. \`.olaf/base-agents/${CAT_NUMS[$i]}-$key-agent.md\` (rolün, kuralların, çıktı biçimin)
@@ -707,9 +861,54 @@ Sen AI Olaf Team'in @$key ajanısın (${CAT_ROLES[$i]}). İşe başlamadan önce
 Genel protokol \`.olaf/OLAF.md\` dosyasındadır. Ana sohbetin geçmişini görmezsin; eksik bilgiyi bu dosyalardan al.
 $OLAF_MARK_END
 AGENT_EOF
+}
+
+# Claude Code alt ajanları: .claude/agents/olaf-<ajan>.md (ince yönlendirme + model)
+write_claude_agents() {
+    local dir="$TARGET_DIR/.claude/agents" key i file
+    mkdir -p "$dir"
+    for key in "${SELECTED_AGENTS[@]}"; do
+        i="$(cat_index "$key")"
+        file="$dir/olaf-$key.md"
+        ide_model claude "$(agent_tier "$key")"
+        {
+            printf -- '---\nname: olaf-%s\ndescription: "AI Olaf Team @%s (%s). %s"\nmodel: %s\n---\n' \
+                "$key" "$key" "${CAT_ROLES[$i]}" "${CAT_DESCS[$i]}" "$IDE_MODEL"
+            subagent_body "$key" "$i"
+        } > "$file"
         MANAGED_PATHS+=(".claude/agents/olaf-$key.md")
     done
-    echo -e "${COLOR_GREEN}   ✓ .claude/agents/olaf-*.md (${#SELECTED_AGENTS[@]} alt ajan, model katmanlı)${COLOR_RESET}"
+    echo -e "${COLOR_GREEN}   ✓ .claude/agents/olaf-*.md (${#SELECTED_AGENTS[@]} alt ajan, ajan başına model)${COLOR_RESET}"
+}
+
+# Gemini CLI alt ajanları: .gemini/agents/olaf-<ajan>.md (inherit ise model satırı yazılmaz)
+write_gemini_agents() {
+    local dir="$TARGET_DIR/.gemini/agents" key i file m
+    mkdir -p "$dir"
+    for key in "${SELECTED_AGENTS[@]}"; do
+        i="$(cat_index "$key")"
+        file="$dir/olaf-$key.md"
+        ide_model gemini "$(agent_tier "$key")"; m="$IDE_MODEL"
+        {
+            printf -- '---\nname: olaf-%s\ndescription: "AI Olaf Team @%s (%s). %s"\n' "$key" "$key" "${CAT_ROLES[$i]}" "${CAT_DESCS[$i]}"
+            [ "$m" = inherit ] || printf 'model: %s\n' "$m"
+            printf -- '---\n'
+            subagent_body "$key" "$i"
+        } > "$file"
+        MANAGED_PATHS+=(".gemini/agents/olaf-$key.md")
+    done
+    echo -e "${COLOR_GREEN}   ✓ .gemini/agents/olaf-*.md (${#SELECTED_AGENTS[@]} Gemini CLI alt ajanı)${COLOR_RESET}"
+}
+
+remove_gemini_agents() {
+    local dir="$TARGET_DIR/.gemini/agents" f
+    [ -d "$dir" ] || return 0
+    for f in "$dir"/olaf-*.md; do
+        [ -f "$f" ] || continue
+        grep -qF "$OLAF_MARK_BEGIN" "$f" && rm -f -- "$f"
+    done
+    rmdir "$dir" 2>/dev/null || true
+    rmdir "$TARGET_DIR/.gemini" 2>/dev/null || true
 }
 
 remove_claude_agents() {
@@ -901,12 +1100,16 @@ fi
 # Yerel formatlar: önce eski çıktıyı temizle (ajan/profil değişmiş olabilir), sonra seçiliyse yeniden yaz
 if ! ide_selected claude; then update_claude_hooks remove; fi
 remove_claude_agents
+remove_gemini_agents
 remove_workflow_skills ".claude/skills"
 remove_workflow_skills ".agents/skills"
 if ide_selected claude; then
     write_claude_agents
     write_workflow_skills ".claude/skills" "Claude Code slash komutları"
     update_claude_hooks write
+fi
+if ide_selected gemini; then
+    write_gemini_agents
 fi
 if ide_selected skills; then
     write_workflow_skills ".agents/skills" "Agent Skills: Codex ve SKILL.md okuyan araçlar"
@@ -1089,10 +1292,13 @@ for p in "${MANAGED_PATHS[@]}"; do
         .agents/skills/*) p=".agents/skills/" ;;
         .claude/agents/*) p=".claude/agents/" ;;
         .claude/skills/*) p=".claude/skills/" ;;
+        .gemini/agents/*) p=".gemini/agents/" ;;
     esac
     case " $BRIDGE_SUMMARY " in *" $p "*) ;; *) BRIDGE_SUMMARY="${BRIDGE_SUMMARY:+$BRIDGE_SUMMARY }$p" ;; esac
 done
 echo -e "🌉 Kök Köprüler    : ${COLOR_CYAN}${BRIDGE_SUMMARY:-yok}${COLOR_RESET} (--ide $IDE_ARG)"
+MODEL_OTHERS="$(config_get model.default)"
+echo -e "🧠 Modeller        : ${COLOR_CYAN}orkestratör=$(agent_tier pm), diğerleri=${MODEL_OTHERS:-ajana göre (önerilen)}${COLOR_RESET} (değiştirmek için: olaf-init --models)"
 echo -e "🛡️  Git İzolasyonu  : ${COLOR_GREEN}Tam Korumalı (.olaf/.gitignore + .git/info/exclude; projenin .gitignore dosyasına dokunulmadı)${COLOR_RESET}"
 
 if [ -n "$SUGGESTED_PROFILE" ] && [ "$SELECTED_PROFILE" = "full" ]; then

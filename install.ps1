@@ -4,14 +4,14 @@
 # Proje klasorunuzde calistirin:
 #   irm https://raw.githubusercontent.com/cemserdar/ai-olaf-team/main/install.ps1 | iex
 # Seceneklerle (olaf-init secenekleri aynen gecer):
-#   $env:OLAF_ARGS = "--profile web --ide agents,claude"; irm https://raw.githubusercontent.com/cemserdar/ai-olaf-team/main/install.ps1 | iex
+#   $env:OLAF_ARGS = "--profile web --ide agents,claude --model orchestrator=opus,default=sonnet"; irm https://raw.githubusercontent.com/cemserdar/ai-olaf-team/main/install.ps1 | iex
 #
 # Yaptiklari:
 #   1. Merkezi repoyu %USERPROFILE%\ai-olaf-team klasorune klonlar (varsa gunceller)
 #   2. olaf-init, olaf-update, olaf-status komutlarini kurar (PATH + PowerShell profili)
 #   3. Bir git projesinin icindeyseniz Olaf'i o projeye kurar (zaten kuruluysa gunceller)
 #
-# Ortam degiskenleri: AI_OLAF_TEAM_DIR, OLAF_REPO_URL, OLAF_BRANCH, OLAF_ARGS, OLAF_NO_INIT=1
+# Ortam degiskenleri: AI_OLAF_TEAM_DIR, OLAF_REPO_URL, OLAF_BRANCH, OLAF_ARGS, OLAF_NO_INIT=1, OLAF_NO_PROMPT=1
 # Not: Bu dosya bilerek yalnizca ASCII karakter icerir (irm | iex kodlama sorunlarina karsi).
 # ==============================================================================
 & {
@@ -73,9 +73,16 @@
     } else {
         Push-Location $projectRoot
         try {
+            # Ilk kurulumda, konsoldayken model secimini teklif et
+            $hasModelArg = @($initArgs | Where-Object { $_ -like "--model*" }).Count -gt 0
+            if (-not $hasModelArg -and $env:OLAF_NO_PROMPT -ne "1" -and -not (Test-Path -LiteralPath ".olaf") -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
+                $ans = Read-Host "Orkestrator (@pm) ve diger ajanlar icin modeli simdi secmek ister misiniz? [e/H]"
+                if (@("e", "E", "y", "Y", "evet", "yes") -contains $ans) { $initArgs += "--models" }
+            }
             & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir "scripts\olaf-init.ps1") @initArgs
         } finally {
             Pop-Location
         }
+        Write-Host "Modelleri istediginiz zaman degistirmek icin proje klasorunde: olaf-init --models"
     }
 } @args

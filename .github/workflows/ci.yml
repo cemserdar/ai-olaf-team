@@ -53,7 +53,7 @@ jobs:
       - name: olaf-init.sh smoke testi
         run: bash .github/ci/smoke-olaf-init.sh
 
-      - name: Kurulum testleri (profil, model katmanı, update/status; bash ve pwsh çıktıları karşılaştırılır)
+      - name: Kurulum testleri (profil, model seçimi, update/status; bash ve pwsh çıktıları karşılaştırılır)
         run: bash scripts/olaf-install-test.sh
 
       - name: Pano, ortak bilgi, token bütçesi, istatistik (bash ve pwsh karşılaştırılır)
@@ -68,9 +68,10 @@ jobs:
           git config --global user.email "ci@example.com"
           git config --global user.name "CI"
           mkdir -p "$HOME/proje" && cd "$HOME/proje" && git init -q
-          bash "$GITHUB_WORKSPACE/install.sh" --profile web < /dev/null
+          bash "$GITHUB_WORKSPACE/install.sh" --profile web --model orchestrator=opus,default=sonnet < /dev/null
           test -f .olaf/OLAF.md && test -f AGENTS.md
           grep -qx "profile=web" .olaf/config
+          grep -qx "model.orchestrator=opus" .olaf/config && grep -qx "model.default=sonnet" .olaf/config
           test -x "$HOME/.local/bin/olaf-status" && "$HOME/.local/bin/olaf-status"
 
   windows:
@@ -106,7 +107,7 @@ jobs:
           $env:OLAF_REPO_URL = $env:GITHUB_WORKSPACE
           $env:OLAF_BRANCH = 'ci-local'
           $env:AI_OLAF_TEAM_DIR = Join-Path $env:RUNNER_TEMP 'ai-olaf-team'
-          $env:OLAF_ARGS = '--profile minimal'
+          $env:OLAF_ARGS = '--profile minimal --model orchestrator=opus,qa=small'
           $proj = Join-Path $env:RUNNER_TEMP 'proje'
           New-Item -ItemType Directory -Force -Path $proj | Out-Null
           Set-Location $proj
@@ -114,5 +115,6 @@ jobs:
           Get-Content -Raw (Join-Path $env:GITHUB_WORKSPACE 'install.ps1') | Invoke-Expression
           if (-not (Test-Path '.olaf/OLAF.md')) { throw 'install.ps1 projeye kurmadı' }
           if (-not (Select-String -Path '.olaf/config' -Pattern '^profile=minimal$' -Quiet)) { throw 'profil kaydedilmedi' }
+          if (-not (Select-String -Path '.olaf/config' -Pattern '^model.orchestrator=opus$' -Quiet)) { throw 'model secimi kaydedilmedi' }
           $n = @(Get-ChildItem '.olaf/base-agents' -Filter *-agent.md).Count
           if ($n -ne 5) { throw "minimal profilde $n ajan" }

@@ -29,6 +29,8 @@ curl -fsSL https://raw.githubusercontent.com/cemserdar/ai-olaf-team/main/install
 $env:OLAF_ARGS = "--profile web --ide agents,claude"; irm https://raw.githubusercontent.com/cemserdar/ai-olaf-team/main/install.ps1 | iex
 ```
 
+Terminalden ilk kez kurarken komut, orkestratör (@pm) ve diğer ajanlar için modeli şimdi seçmek isteyip istemediğinizi sorar (Enter ile geçebilirsiniz). Soru sormadan seçmek için: `bash -s -- --model orchestrator=opus,default=sonnet` (PowerShell'de `$env:OLAF_ARGS` içine aynı seçenek). Ayrıntı: [Model seçimi](#-model-se%C3%A7imi).
+
 Gereken tek şey `git`. Sadece komutları kurup projeye dokunmamak için bash'te `--no-init`, PowerShell'de `$env:OLAF_NO_INIT = "1"` kullanın. Elle kurulum adımları aşağıda, 3. bölümde.
 
 ### 🧭 Komut Özeti
@@ -40,8 +42,9 @@ Gereken tek şey `git`. Sadece komutları kurup projeye dokunmamak için bash'te
 | `olaf-init --ide agents,claude,skills` | IDE köprüleri: Claude Code alt ajanları ve slash komutları, SKILL.md, Gemini, Copilot... | [`--ide` seçenekleri](#-projede-ne-olu%C5%9Fur-tek-klas%C3%B6r-kurulumu) |
 | `olaf-update --pull` | Merkezi repoyu çeker ve projeyi kayıtlı seçimlerle günceller | [Güncelleme](#4-ad%C4%B1m-halihaz%C4%B1rda-olaf-kullanan-projeleri-g%C3%BCncelleme-olaf-update) |
 | `olaf-update --add legal` / `--remove realtime` | Ajan ekler veya çıkarır (hafıza silinmez) | [Profiller](#-profiller-yaln%C4%B1zca-gereken-ajanlar%C4%B1-kurun) |
-| `olaf-status` | Sürüm, güncelleme var mı, profil, model katmanları, elle değişen dosyalar | [Güncelleme](#4-ad%C4%B1m-halihaz%C4%B1rda-olaf-kullanan-projeleri-g%C3%BCncelleme-olaf-update) |
-| `.olaf/config` → `model.docs=large` | Ajanın model katmanını değiştirir (`small`, `medium`, `large`, `inherit`) | [Model katmanı](#-ajan-ba%C5%9F%C4%B1na-model-katman%C4%B1) |
+| `olaf-status` | Sürüm, güncelleme var mı, profil, ajanların modelleri, elle değişen dosyalar | [Güncelleme](#4-ad%C4%B1m-halihaz%C4%B1rda-olaf-kullanan-projeleri-g%C3%BCncelleme-olaf-update) |
+| `olaf-init --models` | Model seçici: önce orkestratör (@pm), sonra diğer ajanlar, istersen ajan ajan | [Model seçimi](#-model-se%C3%A7imi) |
+| `olaf-init --model orchestrator=opus,default=sonnet,docs=haiku` | Aynı seçim soru sormadan; katman (`small`/`medium`/`large`/`inherit`) ya da gerçek model adı | [Model seçimi](#-model-se%C3%A7imi) |
 | `.olaf/custom/<ajan>.md` | Ajana kalıcı ek talimat; güncellemede hiç dokunulmaz | [Güncelleme](#4-ad%C4%B1m-halihaz%C4%B1rda-olaf-kullanan-projeleri-g%C3%BCncelleme-olaf-update) |
 | `.olaf/config` → `budget.limit=100000` | Oturum token bütçesi: uyarı, sınırda otomatik devir ve yeni sohbet önerisi | [Token bütçesi](#-15-token-b%C3%BCt%C3%A7esi-g%C3%B6rev-panosu-ortak-bilgi-ve-kullan%C4%B1m-istatisti%C4%9Fi) |
 | `.olaf/scripts/olaf-board.sh next --agent qa` | Ortak görev panosu: `claim`, `done`, `handoff`, `block` (paralel ajanlar aynı işi almaz) | [Görev panosu](#-15-token-b%C3%BCt%C3%A7esi-g%C3%B6rev-panosu-ortak-bilgi-ve-kullan%C4%B1m-istatisti%C4%9Fi) |
@@ -195,13 +198,13 @@ Merkezi repoda (`ai-olaf-team`) bir ajanın DNA'sına yeni bir yetenek eklediği
 
 ```bash
 cd ~/Projelerim/eticaret-backend
-olaf-status          # kurulu sürüm, güncelleme var mı, profil, model katmanları, elle değişen dosyalar
+olaf-status          # kurulu sürüm, güncelleme var mı, profil, ajanların modelleri, elle değişen dosyalar
 olaf-status --fetch  # merkezi reponun GitHub'daki son hâliyle de karşılaştır
 olaf-update --pull   # merkezi repoyu çek (git pull --ff-only) ve projeyi güncelle
 olaf-update          # yalnızca projeyi merkezi repodaki mevcut sürüme eşitle
 ```
 
-Merkezi reponun sürümü `VERSION` dosyasındadır; her projeye kurulan sürüm `.olaf/version` dosyasına yazılır. `olaf-update`, `.olaf/config` içindeki seçimlerinizi (IDE köprüleri, profil, ajanlar, model katmanları) aynen kullanır.
+Merkezi reponun sürümü `VERSION` dosyasındadır; her projeye kurulan sürüm `.olaf/version` dosyasına yazılır. `olaf-update`, `.olaf/config` içindeki seçimlerinizi (IDE köprüleri, profil, ajanlar, model seçimleri) aynen kullanır.
 
 **🛡️ Akıllı ve Güvenli Güncelleme Garantisi:**
 - ✅ **Yenilenenler:** `.olaf/OLAF.md` (ana protokol), `.olaf/base-agents/` (Ajan çekirdek DNA'ları), `.olaf/workflows/` (Tüm slash iş akışları) ve seçtiğiniz IDE köprüleri son sürüme yükseltilir.
@@ -223,7 +226,7 @@ proje/
     ├── memory/          # project-brain.md, active-sprint.md (güncellemede korunur)
     ├── workflows/       # /pm, /olaf-train, /report ... iş akışları
     ├── templates/  contexts/  outputs/  scripts/
-    ├── agents.tsv       # Kurulu ajanlar ve model katmanları
+    ├── agents.tsv       # Kurulu ajanlar ve etkin modelleri
     ├── custom/          # Kalıcı ajan ekleriniz + güncelleme yedekleri (güncellemede korunur)
     ├── config           # IDE köprüleri, profil, ajanlar, model.<ajan> ayarları (olaf-update aynısını kullanır)
     ├── version          # Kurulu Olaf sürümü
@@ -238,9 +241,9 @@ Ek IDE köprüleri isteğe bağlıdır ve `--ide` ile seçilir (Windows'ta `-Ide
 |---|---|---|
 | `agents` (varsayılan) | `AGENTS.md` | Antigravity, Cursor, Copilot, Cline, Codex okur |
 | `antigravity` | `.agents/workflows/*.md` | Antigravity'de `/pm`, `/olaf-train` gibi komutların menüde görünmesi (her biri `.olaf/workflows/` dosyasına yönlendiren 6 satırlık dosya) |
-| `claude` | `CLAUDE.md`, `.claude/agents/olaf-*.md`, `.claude/skills/<komut>/SKILL.md` | Claude Code: her ajan kendi model katmanıyla gerçek bir alt ajan olur (`olaf-docs` → haiku, `olaf-architect` → opus), `/pm` gibi komutlar yerel slash komutu olur |
+| `claude` | `CLAUDE.md`, `.claude/agents/olaf-*.md`, `.claude/skills/<komut>/SKILL.md` | Claude Code: her ajan kendi modeliyle gerçek bir alt ajan olur (`olaf-docs` → haiku, `olaf-architect` → opus), `/pm` gibi komutlar yerel slash komutu olur; orkestratör modeli seçildiyse `/pm` o modelle çalışır |
 | `skills` | `.agents/skills/<komut>/SKILL.md` | Agent Skills standardını okuyan araçlar (Codex vb.): `/pm`, `/olaf-train` gibi komutlar ihtiyaç anında yüklenir |
-| `gemini` | `GEMINI.md` | Gemini CLI / Gemini Code Assist |
+| `gemini` | `GEMINI.md`, `.gemini/agents/olaf-*.md` | Gemini CLI / Gemini Code Assist; Gemini CLI'de her ajan kendi modeliyle bir alt ajan olur (`@olaf-docs` gibi) |
 | `copilot` | `.github/copilot-instructions.md` | AGENTS.md'yi okumayan eski Copilot sürümleri |
 | `vscode` | `.vscode/tasks.json` | VS Code'da "Olaf Team: Projeyi Tara ve Güncelle" görevi |
 | `all` / `none` | hepsi / hiçbiri | `none` ile proje kökünde hiçbir dosya oluşmaz |
@@ -252,7 +255,7 @@ olaf-init --ide none                   # proje köküne hiç dokunma
 olaf-init --ide agents,claude          # Claude Code alt ajanları ve slash komutlarıyla birlikte
 ```
 
-Yerel formattaki dosyalar (`.claude/`, `.agents/skills/`) yalnızca birkaç satırlık yönlendirmelerdir; asıl içerik `.olaf/` içinde kalır, git dışında tutulur ve `--ide` seçiminden çıkarıldığında silinir. Kendi yazdığınız skill ve alt ajan dosyalarına dokunulmaz. Not: Claude Code alt ajan açıklamalarını her oturumda bağlama ekler; 16 ajanla bu yaklaşık 800 token eder, profil kullanırsanız daha az.
+Yerel formattaki dosyalar (`.claude/`, `.gemini/agents/`, `.agents/skills/`) yalnızca birkaç satırlık yönlendirmelerdir; asıl içerik `.olaf/` içinde kalır, git dışında tutulur ve `--ide` seçiminden çıkarıldığında silinir. Kendi yazdığınız skill ve alt ajan dosyalarına dokunulmaz. Not: Claude Code alt ajan açıklamalarını her oturumda bağlama ekler; 16 ajanla bu yaklaşık 800 token eder, profil kullanırsanız daha az.
 
 ### 🎯 Profiller: Yalnızca Gereken Ajanları Kurun
 
@@ -275,15 +278,41 @@ olaf-update --remove realtime          # ajan çıkar (öğrenilmiş hafızası 
 
 Mevcut bir projeye `olaf-init` çalıştırdığınızda betik tespit ettiği teknolojiye göre bir profil önerir. Profiller `core/profiles.conf` dosyasında tanımlıdır.
 
-### 🧮 Ajan Başına Model Katmanı
+### 🧠 Model Seçimi
 
-Her ajanın önerilen bir model katmanı vardır (`core/agents.tsv`): `@pm`, `@architect`, `@security` → **large**; `@docs`, `@legal`, `@reporter` → **small**; diğerleri → **medium**. Claude Code'da (`--ide claude`) bu katmanlar alt ajanların `model:` alanına (haiku / sonnet / opus) yazılır; diğer araçlarda `@pm` görev dağıtırken `.olaf/agents.tsv` dosyasındaki katmanı dikkate alır. Bir ajanın katmanını projeye özel değiştirmek için `.olaf/config` dosyasına satır ekleyip `olaf-update` çalıştırın:
+Orkestratör (`@pm`, `/pm`) ile diğer ajanlar için ayrı model seçebilir, isterseniz her ajanı tek tek ayarlayabilirsiniz. Seçimler `.olaf/config` dosyasına yazılır; `olaf-update` ve sonraki `olaf-init` çalıştırmaları aynısını kullanır.
 
-```text
-model.docs=large
-model.qa=small
-model.architect=inherit   # Claude Code: ana sohbetin modelini kullan
+**Etkileşimli seçici:**
+```bash
+olaf-init --models
 ```
+Önce orkestratörün modelini, sonra diğer tüm ajanların modelini sorar, en sonda "Ajanları tek tek ayarlamak ister misiniz?" der. Her soruda `1` large, `2` medium, `3` small, `4` inherit (IDE'de seçili ana model) seçebilir ya da doğrudan bir model adı yazabilirsiniz (`claude-opus-5-5`, `sonnet`, `gemini-3-pro-preview` gibi). Enter mevcut ayarı korur.
+
+**Soru sormadan (betik, CI veya tek komutlu kurulum için):**
+```bash
+olaf-init --model orchestrator=opus,default=sonnet,docs=haiku
+olaf-init --model default=            # boş değer ayarı siler (ajanlar önerilen katmana döner)
+```
+
+**`.olaf/config` içinde karşılığı:**
+```text
+model.orchestrator=claude-opus-5-5   # @pm ve /pm (pm=... yazmak da aynıdır)
+model.default=sonnet                 # diğer tüm ajanlar
+model.docs=small                     # yalnızca @docs (default'u ezer)
+model.architect=inherit              # ana sohbetin modelini kullan
+```
+
+Öncelik sırası: `@pm` için `model.pm` > `model.orchestrator` > önerilen katman; diğer ajanlar için `model.<ajan>` > `model.default` > önerilen katman. Önerilen katmanlar `core/agents.tsv` dosyasındadır: `@pm`, `@architect`, `@security` → **large**; `@docs`, `@legal`, `@reporter` → **small**; diğerleri → **medium**.
+
+**Hangi araçta nasıl uygulanır?**
+
+| Araç | Nereye yazılır | Katman karşılığı (`core/models.conf`) |
+|---|---|---|
+| Claude Code (`--ide claude`) | Alt ajanların `model:` alanı; orkestratör modeli seçildiyse `/pm` ve `/orchestrate-parallel` komutlarının `model:` alanı | small → haiku, medium → sonnet, large → opus |
+| Gemini CLI (`--ide gemini`) | `.gemini/agents/olaf-*.md` alt ajanlarının `model:` alanı | small → flash-lite, medium → flash, large → pro |
+| Antigravity, Cursor, Copilot, Codex... | Ajan başına model desteklemedikleri için `@pm` görev dağıtırken `.olaf/agents.tsv` dosyasındaki modeli dikkate alır | — |
+
+Katman yerine gerçek bir model adı yazarsanız o ad aynen kullanılır. Ad başka bir model ailesine aitse (ör. Claude Code için `gemini-*`, Gemini CLI için `sonnet`), o araçta ajan ana modelle çalışır ve kurulum bir kez uyarır. Katmanlar her araçta çalıştığı için birden fazla araç kullanıyorsanız katman yazmak en güvenlisidir.
 
 Projede zaten kendi `AGENTS.md` (veya `CLAUDE.md`, `GEMINI.md`) dosyanız varsa üzerine yazılmaz: Olaf yönlendirmesi işaretli bir blok olarak dosyanın sonuna eklenir ve köprü kaldırıldığında yalnızca bu blok silinir.
 
@@ -456,6 +485,7 @@ Mevcut hook'ların korunduğunu ve lint hatası anında commit'in durduğunu ken
 ├── core/
 │   ├── OLAF.md                     # Ana orkestrasyon protokolü (projede .olaf/OLAF.md olur)
 │   ├── agents.tsv                  # Ajan kataloğu: etiket, rol, kısa açıklama, model katmanı (tek kaynak)
+│   ├── models.conf                 # Model katmanlarının araç karşılıkları (Claude: haiku/sonnet/opus, Gemini: flash-lite/flash/pro)
 │   └── profiles.conf               # Kurulum profilleri (full, web, mobile, backend, minimal)
 ├── workflows/                      # Antigravity & VS Code Slash (/komut) İş Akışları
 │   ├── olaf-train.md               # /olaf-train : Projeyi baştan aşağı tarar ve eğitir
@@ -483,7 +513,7 @@ Mevcut hook'ların korunduğunu ve lint hatası anında commit'in durduğunu ken
 │   ├── olaf-init.ps1               # Windows: PowerShell ile projeye takımı bağlayan entegrasyon motoru
 │   ├── olaf-init.cmd               # Windows: CMD / Terminal başlatıcısı (Bypass korumalı)
 │   ├── olaf-update.sh / .ps1       # Projeyi kayıtlı seçimlerle güncelle (--pull ile merkezi repoyu da çeker)
-│   ├── olaf-status.sh / .ps1       # Kurulum durumu: sürüm, profil, model katmanları, elle değişen dosyalar
+│   ├── olaf-status.sh / .ps1       # Kurulum durumu: sürüm, profil, ajanların modelleri, elle değişen dosyalar
 │   ├── olaf-install-test.sh        # Kurulum testleri (pwsh varsa bash ve PowerShell çıktılarını karşılaştırır)
 │   ├── olaf-board.sh / .ps1        # Ortak görev panosu: next, claim, done, handoff, block, add, list
 │   ├── olaf-budget.sh / .ps1       # Oturum token bütçesi ve Claude Code kancaları (uyarı, otomatik devir)

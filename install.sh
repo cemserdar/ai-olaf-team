@@ -6,13 +6,14 @@
 #   curl -fsSL https://raw.githubusercontent.com/cemserdar/ai-olaf-team/main/install.sh | bash
 # Seçeneklerle (olaf-init seçenekleri aynen geçer):
 #   curl -fsSL .../install.sh | bash -s -- --profile web --ide agents,claude
+#   curl -fsSL .../install.sh | bash -s -- --model orchestrator=opus,default=sonnet
 #
 # Yaptıkları:
 #   1. Merkezi repoyu ~/ai-olaf-team klasörüne klonlar (varsa günceller)
 #   2. olaf-init, olaf-update, olaf-status komutlarını kurar
 #   3. Bir git projesinin içindeyseniz Olaf'ı o projeye kurar (zaten kuruluysa günceller)
 #
-# Ortam değişkenleri: AI_OLAF_TEAM_DIR (kurulum yeri), OLAF_REPO_URL, OLAF_BRANCH
+# Ortam değişkenleri: AI_OLAF_TEAM_DIR (kurulum yeri), OLAF_REPO_URL, OLAF_BRANCH, OLAF_NO_PROMPT=1 (soru sorma)
 # Yalnızca komutları kurmak için: ... | bash -s -- --no-init
 # ==============================================================================
 set -e
@@ -71,5 +72,20 @@ else
     else
         say "📦 Olaf projeye kuruluyor: $PROJECT_ROOT"
     fi
-    bash "$DIR/scripts/olaf-init.sh" ${INIT_ARGS[@]+"${INIT_ARGS[@]}"}
+    # İlk kurulumda, terminaldeyken model seçimini teklif et (curl | bash'te soru /dev/tty üzerinden sorulur)
+    WANT_MODELS=false
+    for a in ${INIT_ARGS[@]+"${INIT_ARGS[@]}"}; do
+        case "$a" in --models) WANT_MODELS=true ;; --model|--model=*) WANT_MODELS=skip ;; esac
+    done
+    if [ "$WANT_MODELS" = false ] && [ "${OLAF_NO_PROMPT:-}" != 1 ] && [ ! -d .olaf ] && [ -t 1 ] && { : < /dev/tty; } 2>/dev/null; then
+        printf '🧠 Orkestratör (@pm) ve diğer ajanlar için modeli şimdi seçmek ister misiniz? [e/H] '
+        IFS= read -r ans < /dev/tty || ans=""
+        case "$ans" in e|E|y|Y|evet|yes) INIT_ARGS+=("--models"); WANT_MODELS=true ;; esac
+    fi
+    if [ "$WANT_MODELS" = true ] && { : < /dev/tty; } 2>/dev/null; then
+        bash "$DIR/scripts/olaf-init.sh" ${INIT_ARGS[@]+"${INIT_ARGS[@]}"} < /dev/tty
+    else
+        bash "$DIR/scripts/olaf-init.sh" ${INIT_ARGS[@]+"${INIT_ARGS[@]}"}
+    fi
+    echo "💡 Modelleri istediğiniz zaman değiştirmek için proje klasöründe: olaf-init --models"
 fi
