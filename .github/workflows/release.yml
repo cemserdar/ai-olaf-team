@@ -1,0 +1,33 @@
+name: Release
+
+# main'deki CI başarıyla bitince çalışır: VERSION geçmişinde etiketi olmayan her sürüm için
+# vX.Y.Z etiketi ve CHANGELOG.md bölümüyle GitHub Release oluşturur. Var olanlara dokunmaz.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Sürüm etiketi ve GitHub Release
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Eksik sürümleri yayınla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/ci/release.sh
