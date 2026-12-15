@@ -1,6 +1,6 @@
 # 🛡️ /review-all - Çoklu Ajan ile Bütünsel Proje Denetimi İş Akışı
 
-Bu iş akışı, projeyi 5 farklı uzmanlık alanında (`@architect`, `@security`, `@refactor`, `@qa`, `@legal`) kapsamlı bir denetimden geçirerek bütünsel bir kalite, güvenlik ve uyumluluk raporu sunar.
+Bu iş akışı, projeyi 5 farklı uzmanlık alanında (`@architect`, `@security`, `@refactor`, `@qa`, `@legal`) kapsamlı bir denetimden geçirerek bütünsel bir kalite, güvenlik ve uyumluluk raporu sunar. Bu ajanlardan biri `.olaf/agents.tsv` içinde yoksa (profil ile kurulmamışsa) o aşamayı atla ve raporda "kurulu değil" diye belirt.
 
 ---
 

@@ -8,8 +8,9 @@ Bu proje 16 uzman ajandan oluşan "AI Olaf Team" ile yönetilir. Bu dosya bilere
 3. Proje bağlamı gerekirse brain'in tamamını değil bölümünü çek: `.olaf/scripts/olaf-query-memory.sh --file brain --section overview` (Windows: `.ps1`). Brain'i aynı oturumda yalnızca değiştiyse yeniden oku.
 
 ## Ajanlar (`@etiket` → `.olaf/base-agents/`)
-@pm 01 · @architect 02 · @ba 03 · @backend 04 · @db 05 · @realtime 06 · @frontend 07 · @mobile 08 · @uiux 09 · @security 10 · @devops 11 · @qa 12 · @refactor 13 · @docs 14 · @legal 15 · @reporter 16
-Ajan çağrılınca yükle: `.olaf/base-agents/<NN>-<ajan>-agent.md` + `.olaf/learned-skills/<ajan>-skills.md` + görev brief'i. `train/` ve `ref/` alt klasörleri yalnızca ajan dosyası söylediğinde okunur.
+{{AGENT_LIST}}
+Ajan çağrılınca yükle: `.olaf/base-agents/<NN>-<ajan>-agent.md` + `.olaf/learned-skills/<ajan>-skills.md` + `.olaf/custom/<ajan>.md` (varsa; kullanıcının kalıcı eki) + görev brief'i. `train/` ve `ref/` alt klasörleri yalnızca ajan dosyası söylediğinde okunur.
+Model katmanı ve kurulu ajanlar: `.olaf/agents.tsv` (small/medium/large). Alt ajan başlatabiliyorsan o katmanı kullan. Listede olmayan bir ajan gerekirse işi en yakın kurulu ajana ver ve kullanıcıya `olaf-init --add <ajan>` öner.
 
 ## Gerektiğinde okunacak kurallar (`.olaf/rules/`)
 | Durum | Dosya |
