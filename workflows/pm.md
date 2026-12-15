@@ -1,6 +1,6 @@
 # 👔 /pm - Proje Yöneticisi ve Takım Orkestrasyonu İş Akışı
 
-Bu iş akışı, kullanıcının talebini alıp 15 kişilik AI Olaf Team'i organize eden `@pm` (Proje Yöneticisi) orkestrasyon motorudur.
+Bu iş akışı, kullanıcının talebini alıp projede kurulu AI Olaf Team ajanlarını organize eden `@pm` (Proje Yöneticisi) orkestrasyon motorudur.
 
 ---
 
@@ -37,8 +37,8 @@ Kullanıcıdan gelen yeni özellik, hata düzeltme, mimari değişiklik veya opt
    - Dosya kapsamını (`READ ONLY` ve `WRITE ALLOWED`) netleştir; kapsam dışını yasakla.
    - Ajanları çağırırken geçmiş sohbeti değil, yalnızca bu brief dosyasını aktar. Brief hazır olmadan ajan çağrılamaz.
 
-### ADIM 3: AJANLARIN İCRASI (15 AJAN İÇİN ÇOK KULVARLI PARALEL İCRA MATRİSİ)
-`@pm` olarak 15 kişilik ekibin tamamını bağımsızlık durumuna göre paralel kulvarlarda koordine et:
+### ADIM 3: AJANLARIN İCRASI (ÇOK KULVARLI PARALEL İCRA MATRİSİ)
+`@pm` olarak kurulu ekibi bağımsızlık durumuna göre paralel kulvarlarda koordine et. Kurulu ajanlar ve model katmanları `.olaf/agents.tsv` dosyasındadır: listede olmayan bir ajanın işini en yakın kurulu ajana ver ve kullanıcıya `olaf-init --add <ajan>` öner. Alt ajan başlatabiliyorsan (ör. Claude Code `olaf-<ajan>` alt ajanları) her ajanı kendi model katmanıyla çalıştır; küçük katmanlı işleri (@docs, @legal, @reporter) büyük modele verme.
 
 #### 1. Faz: Hazırlık, Sözleşme & Tasarım (Paralel Analiz)
 Birbirini bloklamayan tasarım ve analiz işleri eş zamanlı başlar:
@@ -46,7 +46,7 @@ Birbirini bloklamayan tasarım ve analiz işleri eş zamanlı başlar:
 - `@architect`: Sistem katmanlarını, entity ilişkilerini ve API/DTO kontratlarını çıkarır.
 - `@uiux`: Ekran tasarımlarını, wireframe ve renk paletini hazırlar.
 
-#### 2. Faz: Eş Zamanlı Geliştirme & Altyapı (15 Ajanın Paralel Kulvarları)
+#### 2. Faz: Eş Zamanlı Geliştirme & Altyapı (Kurulu Ajanların Paralel Kulvarları)
 *API/DTO sözleşmesi ve temel mimari netleştiği andan itibaren tüm bağımsız kulvarlar aynı anda çalışır:*
 - **Kulvar 1 (Veritabanı & Backend):** 
   - `@db`: Entity ve Migration'ları hazırlar.
@@ -65,7 +65,7 @@ Birbirini bloklamayan tasarım ve analiz işleri eş zamanlı başlar:
 - **Kulvar 7 (Dokümantasyon - Bağımsız):** 
   - `@docs`: API sözleşmesi netleştiği andan itibaren OpenAPI/Swagger, mimari diyagramlar ve README dokümanlarını **paralel** yazar.
 
-> **GENEL PARALEL İCRA KURALI:** 15 ajanın tamamı için geçerlidir. Birbirini teknik olarak zorunlu kılmayan (bloklamayan) hiçbir iş paketi sıralı bekletilmez; bağımsız kulvarlarda aynı anda yürütülür.
+> **GENEL PARALEL İCRA KURALI:** Tüm kurulu ajanlar için geçerlidir. Birbirini teknik olarak zorunlu kılmayan (bloklamayan) hiçbir iş paketi sıralı bekletilmez; bağımsız kulvarlarda aynı anda yürütülür.
 
 #### 3. Faz: Doğrulama, Kalite, Git Entegrasyonu ve Kapanış
 Kulvarlardaki işler tamamlandığında entegrasyon ve denetim adımları devreye girer:

@@ -2,7 +2,7 @@
 # ==============================================================================
 # AI OLAF TEAM - GLOBAL ALIAS VE ÇALIŞTIRMA KURULUM BETİĞİ
 # ==============================================================================
-# Bu betik, 'olaf-init' ve 'olaf-update' komutlarını sistem genelinde (~/.local/bin, ~/.bashrc ve
+# Bu betik, 'olaf-init', 'olaf-update' ve 'olaf-status' komutlarını sistem genelinde (~/.local/bin, ~/.bashrc ve
 # ~/.zshrc) tanımlayarak herhangi bir klasörden tek kelimeyle çağrılmasını sağlar.
 # ==============================================================================
 
@@ -26,23 +26,22 @@ REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 echo -e "${COLOR_GREEN}✓ AI Olaf Team Repo Yolu:${COLOR_RESET} $REPO_DIR"
 
-# 1. ~/.local/bin İÇİNE ÇALIŞTIRILABİLİR WRAPPER OLUŞTUR
+# 1. ~/.local/bin İÇİNE ÇALIŞTIRILABİLİR WRAPPER'LAR OLUŞTUR (olaf-init, olaf-update, olaf-status)
 mkdir -p "$HOME/.local/bin"
-WRAPPER_PATH="$HOME/.local/bin/olaf-init"
-
-cat << EOF > "$WRAPPER_PATH"
+for pair in "olaf-init:olaf-init.sh" "olaf-update:olaf-update.sh" "olaf-status:olaf-status.sh"; do
+    cmd="${pair%%:*}"
+    target="${pair#*:}"
+    WRAPPER_PATH="$HOME/.local/bin/$cmd"
+    # Eski kurulumda olaf-update, olaf-init'e sembolik bağdı; üzerine yazmadan önce kaldır
+    rm -f -- "$WRAPPER_PATH"
+    cat << EOF > "$WRAPPER_PATH"
 #!/usr/bin/env bash
 export AI_OLAF_TEAM_DIR="$REPO_DIR"
-exec bash "$REPO_DIR/scripts/olaf-init.sh" "\$@"
+exec bash "$REPO_DIR/scripts/$target" "\$@"
 EOF
-
-chmod +x "$WRAPPER_PATH"
-echo -e "${COLOR_GREEN}✓ Doğrudan Çalıştırıcı Oluşturuldu:${COLOR_RESET} $WRAPPER_PATH"
-
-UPDATE_WRAPPER_PATH="$HOME/.local/bin/olaf-update"
-ln -sf "$WRAPPER_PATH" "$UPDATE_WRAPPER_PATH" 2>/dev/null || cp -f "$WRAPPER_PATH" "$UPDATE_WRAPPER_PATH"
-chmod +x "$UPDATE_WRAPPER_PATH" 2>/dev/null || true
-echo -e "${COLOR_GREEN}✓ Güncelleme Çalıştırıcısı Oluşturuldu:${COLOR_RESET} $UPDATE_WRAPPER_PATH"
+    chmod +x "$WRAPPER_PATH"
+    echo -e "${COLOR_GREEN}✓ Çalıştırıcı oluşturuldu:${COLOR_RESET} $WRAPPER_PATH"
+done
 
 # 2. SHELL PROFİLLERİNE (BASH & ZSH) ALIAS VE ORTAM DEĞİŞKENİ EKLE
 CONFIG_SNIPPET=$(cat << EOF
@@ -51,10 +50,30 @@ CONFIG_SNIPPET=$(cat << EOF
 export AI_OLAF_TEAM_DIR="$REPO_DIR"
 export PATH="\$HOME/.local/bin:\$PATH"
 alias olaf-init="bash \$AI_OLAF_TEAM_DIR/scripts/olaf-init.sh"
-alias olaf-update="bash \$AI_OLAF_TEAM_DIR/scripts/olaf-init.sh"
+alias olaf-update="bash \$AI_OLAF_TEAM_DIR/scripts/olaf-update.sh"
+alias olaf-status="bash \$AI_OLAF_TEAM_DIR/scripts/olaf-status.sh"
 # <<< AI OLAF TEAM GLOBAL INTEGRATION <<<
 EOF
 )
+
+# Profil dosyasındaki eski Olaf bloğunu kaldırıp güncelini ekler
+upsert_profile() {
+    local rc="$1"
+    if grep -q "AI OLAF TEAM GLOBAL INTEGRATION" "$rc"; then
+        awk '/^# >>> AI OLAF TEAM GLOBAL INTEGRATION >>>/{skip=1; next}
+             skip && /^# <<< AI OLAF TEAM GLOBAL INTEGRATION <<</{skip=0; next}
+             !skip{print}' "$rc" > "$rc.olaf-tmp"
+        # Sondaki boş satırları kırp (her çalıştırmada boş satır birikmesin)
+        awk '{lines[NR]=$0} END {n=NR; while (n>0 && lines[n] ~ /^[[:space:]]*$/) n--; for (i=1;i<=n;i++) print lines[i]}' \
+            "$rc.olaf-tmp" > "$rc"
+        rm -f "$rc.olaf-tmp"
+        echo "$CONFIG_SNIPPET" >> "$rc"
+        echo -e "${COLOR_GREEN}✓ $rc içindeki Olaf tanımları güncellendi (olaf-init, olaf-update, olaf-status).${COLOR_RESET}"
+    else
+        echo "$CONFIG_SNIPPET" >> "$rc"
+        echo -e "${COLOR_GREEN}✓ $rc dosyasına olaf-init, olaf-update, olaf-status ve PATH eklendi.${COLOR_RESET}"
+    fi
+}
 
 # Profil dosyalarının varlığını garantiye al (macOS / Linux uyumluluğu)
 if [ ! -f "$HOME/.bashrc" ] && [ ! -f "$HOME/.zshrc" ]; then
@@ -65,32 +84,11 @@ if [ ! -f "$HOME/.bashrc" ] && [ ! -f "$HOME/.zshrc" ]; then
     fi
 fi
 
-# ~/.bashrc Kontrolü
-if [ -f "$HOME/.bashrc" ]; then
-    if grep -q "AI OLAF TEAM GLOBAL INTEGRATION" "$HOME/.bashrc"; then
-        echo -e "${COLOR_YELLOW}✓ ~/.bashrc içinde zaten tanımlı, güncellenmedi.${COLOR_RESET}"
-    else
-        echo "$CONFIG_SNIPPET" >> "$HOME/.bashrc"
-        echo -e "${COLOR_GREEN}✓ ~/.bashrc dosyasına olaf-init/olaf-update alias ve PATH eklendi.${COLOR_RESET}"
-    fi
-fi
-
-# ~/.zshrc Kontrolü (macOS varsayılan kabuğu Zsh)
-if [ -f "$HOME/.zshrc" ]; then
-    if grep -q "AI OLAF TEAM GLOBAL INTEGRATION" "$HOME/.zshrc"; then
-        echo -e "${COLOR_YELLOW}✓ ~/.zshrc içinde zaten tanımlı, güncellenmedi.${COLOR_RESET}"
-    else
-        echo "$CONFIG_SNIPPET" >> "$HOME/.zshrc"
-        echo -e "${COLOR_GREEN}✓ ~/.zshrc dosyasına olaf-init/olaf-update alias ve PATH eklendi.${COLOR_RESET}"
-    fi
-fi
-
-# macOS için ~/.zprofile kontrolü (login shell desteği)
+[ -f "$HOME/.bashrc" ] && upsert_profile "$HOME/.bashrc"
+[ -f "$HOME/.zshrc" ] && upsert_profile "$HOME/.zshrc"
+# macOS için ~/.zprofile (login shell desteği)
 if [ "$(uname -s)" = "Darwin" ] && [ -f "$HOME/.zprofile" ]; then
-    if ! grep -q "AI OLAF TEAM GLOBAL INTEGRATION" "$HOME/.zprofile"; then
-        echo "$CONFIG_SNIPPET" >> "$HOME/.zprofile"
-        echo -e "${COLOR_GREEN}✓ ~/.zprofile dosyasına olaf-init/olaf-update alias ve PATH eklendi.${COLOR_RESET}"
-    fi
+    upsert_profile "$HOME/.zprofile"
 fi
 
 # 3. GİT GLOBAL YOKSAYMA (GLOBAL GITIGNORE) KORUMASI
@@ -128,6 +126,7 @@ else
 fi
 echo -e "\nArtık dilediğiniz herhangi bir proje klasörüne gidip:"
 echo -e "   - Sıfırdan kurulum için: ${COLOR_GREEN}${COLOR_BOLD}olaf-init${COLOR_RESET}"
-echo -e "   - Mevcut projeyi güncellemek için: ${COLOR_GREEN}${COLOR_BOLD}olaf-update${COLOR_RESET}"
-echo -e "yazarak 15 kişilik otonom ekibin en güncel yeteneklerini projenize dahil edebilirsiniz!"
+echo -e "   - Mevcut projeyi güncellemek için: ${COLOR_GREEN}${COLOR_BOLD}olaf-update${COLOR_RESET} (merkezi repoyu da çekmek için: olaf-update --pull)"
+echo -e "   - Kurulum durumunu görmek için: ${COLOR_GREEN}${COLOR_BOLD}olaf-status${COLOR_RESET}"
+echo -e "yazarak otonom ekibin en güncel yeteneklerini projenize dahil edebilirsiniz!"
 echo -e "${COLOR_GREEN}🛡️  Tüm projelerinizde Olaf ekip dosyaları otomatik olarak Git commit'lerinden korunur.${COLOR_RESET}\n"

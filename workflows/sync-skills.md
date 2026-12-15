@@ -1,6 +1,6 @@
 # 🔄 /sync-skills - Hafıza Eşitleme ve Dinamik Yetenek Güncelleme İş Akışı
 
-Bu iş akışı, projede manuel olarak veya diğer araçlarla yapılan son kod değişikliklerini tarayarak 15 kişilik AI Olaf Team'in hafıza dosyalarını (`.olaf/learned-skills/`) ve mimari beynini (`.olaf/memory/project-brain.md`) anlık olarak günceller.
+Bu iş akışı, projede manuel olarak veya diğer araçlarla yapılan son kod değişikliklerini tarayarak kurulu AI Olaf Team ajanlarının (`.olaf/agents.tsv`) hafıza dosyalarını (`.olaf/learned-skills/`) ve mimari beynini (`.olaf/memory/project-brain.md`) anlık olarak günceller.
 
 ---
 
