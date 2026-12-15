@@ -78,7 +78,7 @@ mkdir -p src
 echo "const x = 'KASITLI_LINT_HATASI';" > src/app.js
 
 git add src/app.js
-git add GEMINI.md -f 2>/dev/null || true
+git add -f AGENTS.md .olaf/OLAF.md 2>/dev/null || true
 
 set +e
 git commit -m "feat: hatali commit denemesi" >/dev/null 2>&1
@@ -98,7 +98,7 @@ fi
 echo -e "\n${COLOR_BOLD}[Adım 5/5 - SENARYO B]${COLOR_RESET} Lint hatası düzeltilip tekrar commit deneniyor..."
 echo "const x = 'TEMIZ_KOD';" > src/app.js
 git add src/app.js
-git add GEMINI.md -f 2>/dev/null || true
+git add -f AGENTS.md .olaf/OLAF.md 2>/dev/null || true
 
 set +e
 git commit -m "feat: temiz kod ile basarili commit" >/dev/null 2>&1
@@ -113,7 +113,7 @@ if [ $COMMIT_EXIT2 -eq 0 ]; then
         if [ -n "$f" ]; then echo "      - $f"; fi
     done
 
-    if echo "$COMMITTED_FILES" | grep -qE "GEMINI|\.olaf"; then
+    if echo "$COMMITTED_FILES" | grep -qE "AGENTS|\.olaf"; then
         echo -e "   ${COLOR_RED}❌ SIZINTI TESPİT EDİLDİ:${COLOR_RESET} Olaf dosyaları commit içine girmiş!"
         exit 1
     else

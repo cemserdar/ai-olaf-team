@@ -8,6 +8,28 @@
 
 set -e
 
+# Kullanım: olaf-init [--ide agents,antigravity,claude,gemini,copilot,vscode | all | none]
+#   Varsayılan: yalnızca AGENTS.md (kısa bir yönlendirme). Diğer her şey .olaf/ içindedir.
+#   Seçim .olaf/config dosyasına kaydedilir; olaf-update aynı seçimi kullanır.
+IDE_ARG=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --ide) IDE_ARG="${2:-}"; shift 2 ;;
+        --ide=*) IDE_ARG="${1#--ide=}"; shift ;;
+        -h|--help)
+            echo "Kullanım: olaf-init [--ide agents,antigravity,claude,gemini,copilot,vscode | all | none]"
+            echo "  agents      AGENTS.md yönlendirmesi (varsayılan; Antigravity, Cursor, Copilot, Cline, Codex okur)"
+            echo "  antigravity .agents/workflows/ altında /pm, /olaf-train gibi yerel slash komutları"
+            echo "  claude      CLAUDE.md yönlendirmesi (Claude Code)"
+            echo "  gemini      GEMINI.md yönlendirmesi (Gemini CLI / Code Assist)"
+            echo "  copilot     .github/copilot-instructions.md yönlendirmesi"
+            echo "  vscode      .vscode/tasks.json içinde 'olaf-init' görevi"
+            echo "  none        Proje kökünde hiçbir dosya oluşturma (yalnızca .olaf/)"
+            exit 0 ;;
+        *) echo "Bilinmeyen argüman: $1 (yardım için --help)"; exit 1 ;;
+    esac
+done
+
 # Renk Tanımları
 COLOR_RESET="\033[0m"
 COLOR_BOLD="\033[1m"
@@ -78,7 +100,7 @@ if [ -d "$TARGET_DIR/.olaf" ]; then
     IS_UPDATE=true
     echo -e "\n${COLOR_CYAN}${COLOR_BOLD}🔄 MEVCUT PROJE TESPİT EDİLDİ: AI Olaf Team Güncelleme Modunda...${COLOR_RESET}"
     echo -e "   ✓ Ajan DNA'ları (16 Ajan, Security Guardrail vb.) güncelleniyor."
-    echo -e "   ✓ Slash iş akışları (.agent/workflows) ve IDE kuralları senkronize ediliyor."
+    echo -e "   ✓ Kurallar (.olaf/OLAF.md), iş akışları (.olaf/workflows) ve IDE köprüleri senkronize ediliyor."
     echo -e "   ✓ Projeye özel öğrenilmiş hafıza (.olaf/learned-skills/) korunuyor."
 else
     echo -e "\n${COLOR_BLUE}📂 .olaf Hafıza ve Yetenek Dizinleri Oluşturuluyor...${COLOR_RESET}"
@@ -96,7 +118,8 @@ if [ -d "$OLAF_CENTRAL_DIR/templates" ]; then
 fi
 
 # Merkezi base-agents dosyalarını hedef projeye kopyala
-cp -r "$OLAF_CENTRAL_DIR/base-agents/"*.md "$TARGET_DIR/.olaf/base-agents/"
+# (alt klasörler dahil: base-agents/train, base-agents/ref vb.)
+cp -R "$OLAF_CENTRAL_DIR/base-agents/." "$TARGET_DIR/.olaf/base-agents/"
 
 # 3. 16 AJAN İÇİN LEARNED-SKILLS DOSYALARINI BAŞLAT
 AGENTS_LIST=(
@@ -290,6 +313,9 @@ if [ ! -f "$TARGET_DIR/.olaf/memory/project-brain.md" ]; then
         # Tespit edilen bilgileri ekle
         cat << EOF >> "$TARGET_DIR/.olaf/memory/project-brain.md"
 
+---
+
+## KEY: init-scan
 ### 🔎 OLAF-INIT İLK RÖNTGEN BULGULARI:
 $DETECTED_STACK
 
@@ -303,131 +329,137 @@ else
     echo -e "${COLOR_GREEN}✓ Proje Beyni (project-brain.md) mevcut, mimari hafıza korundu.${COLOR_RESET}"
 fi
 
-# 7. ANTIGRAVITY VE VS CODE WORKFLOW KÖPRÜLERİNİ KUR
-echo -e "\n${COLOR_BLUE}🌉 Antigravity & IDE Slash Workflows (.agent/workflows) Kuruluyor...${COLOR_RESET}"
-mkdir -p "$TARGET_DIR/.agent/workflows"
+# 7. ÇEKİRDEK KURALLAR, İŞ AKIŞLARI VE BETİKLER (.olaf/ İÇİNE)
+echo -e "\n${COLOR_BLUE}📦 Kurallar, iş akışları ve betikler .olaf/ klasörüne kopyalanıyor...${COLOR_RESET}"
 
-cp -f "$OLAF_CENTRAL_DIR/workflows/olaf-train.md" "$TARGET_DIR/.agent/workflows/olaf-train.md"
-cp -f "$OLAF_CENTRAL_DIR/workflows/pm.md" "$TARGET_DIR/.agent/workflows/pm.md"
-cp -f "$OLAF_CENTRAL_DIR/workflows/sync-skills.md" "$TARGET_DIR/.agent/workflows/sync-skills.md"
-cp -f "$OLAF_CENTRAL_DIR/workflows/review-all.md" "$TARGET_DIR/.agent/workflows/review-all.md"
-cp -f "$OLAF_CENTRAL_DIR/workflows/orchestrate-parallel.md" "$TARGET_DIR/.agent/workflows/orchestrate-parallel.md"
-cp -f "$OLAF_CENTRAL_DIR/workflows/context-handover.md" "$TARGET_DIR/.agent/workflows/context-handover.md"
-cp -f "$OLAF_CENTRAL_DIR/workflows/arch-review.md" "$TARGET_DIR/.agent/workflows/arch-review.md" 2>/dev/null || true
-cp -f "$OLAF_CENTRAL_DIR/workflows/report.md" "$TARGET_DIR/.agent/workflows/report.md" 2>/dev/null || true
-cp -f "$OLAF_CENTRAL_DIR/workflows/report.md" "$TARGET_DIR/.agents/workflows/report.md" 2>/dev/null || true
-cp -f "$OLAF_CENTRAL_DIR/workflows/arch-review.md" "$TARGET_DIR/.agents/workflows/arch-review.md" 2>/dev/null || true
+# Ana protokol (tek kaynak): .olaf/OLAF.md
+if [ -f "$OLAF_CENTRAL_DIR/core/OLAF.md" ]; then
+    cp -f "$OLAF_CENTRAL_DIR/core/OLAF.md" "$TARGET_DIR/.olaf/OLAF.md"
+fi
+# İhtiyaç anında okunan ek kural dosyaları (varsa): .olaf/rules/
+if [ -d "$OLAF_CENTRAL_DIR/core/rules" ]; then
+    mkdir -p "$TARGET_DIR/.olaf/rules"
+    cp -f "$OLAF_CENTRAL_DIR/core/rules/"*.md "$TARGET_DIR/.olaf/rules/" 2>/dev/null || true
+fi
 
-# Worktree ve Entegrasyon Betiklerini Kopyala
+# Slash iş akışları: .olaf/workflows/
+mkdir -p "$TARGET_DIR/.olaf/workflows"
+cp -f "$OLAF_CENTRAL_DIR/workflows/"*.md "$TARGET_DIR/.olaf/workflows/"
+
+# Worktree, hafıza sorgu ve commit koruma betikleri: .olaf/scripts/
 mkdir -p "$TARGET_DIR/.olaf/scripts"
-cp -f "$OLAF_CENTRAL_DIR/scripts/olaf-worktree.sh" "$TARGET_DIR/.olaf/scripts/olaf-worktree.sh"
-cp -f "$OLAF_CENTRAL_DIR/scripts/olaf-worktree.ps1" "$TARGET_DIR/.olaf/scripts/olaf-worktree.ps1"
-cp -f "$OLAF_CENTRAL_DIR/scripts/olaf-query-memory.sh" "$TARGET_DIR/.olaf/scripts/olaf-query-memory.sh"
-cp -f "$OLAF_CENTRAL_DIR/scripts/olaf-query-memory.ps1" "$TARGET_DIR/.olaf/scripts/olaf-query-memory.ps1"
-chmod +x "$TARGET_DIR/.olaf/scripts/olaf-worktree.sh" "$TARGET_DIR/.olaf/scripts/olaf-query-memory.sh" 2>/dev/null || true
+for s in olaf-worktree.sh olaf-worktree.ps1 olaf-query-memory.sh olaf-query-memory.ps1 olaf-token-report.sh olaf-token-report.ps1 olaf-pre-commit-guard.sh; do
+    if [ -f "$OLAF_CENTRAL_DIR/scripts/$s" ]; then
+        cp -f "$OLAF_CENTRAL_DIR/scripts/$s" "$TARGET_DIR/.olaf/scripts/$s"
+    fi
+done
+chmod +x "$TARGET_DIR/.olaf/scripts/"*.sh 2>/dev/null || true
 
-# 8. ÇOKLU IDE MASTER KURAL KÖPRÜLERİNİ OLUŞTUR
-echo -e "${COLOR_BLUE}📜 Çoklu IDE Kural Köprüleri (GEMINI.md, AGENTS.md, .cursorrules vb.) Oluşturuluyor...${COLOR_RESET}"
+# .olaf/ klasörü kendi kendini git'ten gizler (projenin .gitignore dosyasına dokunulmaz)
+printf '# AI Olaf Team: bu klasörün tamamı yereldir, commit edilmez.\n*\n' > "$TARGET_DIR/.olaf/.gitignore"
 
-MASTER_RULES_CONTENT=$(cat << 'EOF'
-# 🤖 AI OLAF TEAM - MERKEZİ ORKESTRASYON VE AJAN PROTOKOLÜ
+# 8. IDE KÖPRÜLERİ (VARSAYILAN: YALNIZCA AGENTS.md)
+OLAF_MARK_BEGIN="<!-- >>> AI OLAF TEAM (olaf-init tarafından yönetilir) >>> -->"
+OLAF_MARK_END="<!-- <<< AI OLAF TEAM <<< -->"
+LEGACY_MARK="AI OLAF TEAM - MERKEZİ ORKESTRASYON"
+MANAGED_FILE="$TARGET_DIR/.olaf/managed-paths"
+MANAGED_PATHS=()
 
-Bu proje **"AI Olaf Team"** 16 kişilik otonom yazılım ekibi tarafından yönetilmektedir.
-Herhangi bir IDE'de (Antigravity IDE, VS Code Gemini Code Assist, GitHub Copilot, Cursor, Cline, Roo Code) çalışırken aşağıdaki protokole %100 uymak zorunludur:
+POINTER_BLOCK="$OLAF_MARK_BEGIN
+# AI Olaf Team
 
+Bu projede AI Olaf Team (16 uzman ajan) kuruludur. Tüm kurallar, ajanlar, iş akışları ve hafıza \`.olaf/\` klasöründedir.
+
+- Göreve başlamadan önce \`.olaf/OLAF.md\` dosyasını oku ve oradaki protokole uy.
+- \`/pm\`, \`/olaf-train\`, \`/report\` gibi slash komutları \`.olaf/workflows/<komut>.md\` dosyalarındadır; kullanıcı böyle bir komut yazdığında ilgili dosyayı okuyup adımlarını uygula.
+- \`.olaf/\` içeriğini ve bu bloğu asla commit etme.
+$OLAF_MARK_END"
+
+# Dosyanın git tarafından izlenip izlenmediğini kontrol eder
+is_tracked() {
+    git -C "$TARGET_DIR" ls-files --error-unmatch -- "$1" >/dev/null 2>&1
+}
+
+# Bir dosyadan Olaf işaretli bloğu çıkarır; dosyada başka bir şey kalmazsa siler
+strip_olaf_block() {
+    local file="$1"
+    [ -f "$file" ] || return 0
+    if grep -qF "$OLAF_MARK_BEGIN" "$file"; then
+        awk -v b="$OLAF_MARK_BEGIN" -v e="$OLAF_MARK_END" '
+            $0==b {skip=1; next}
+            skip && $0==e {skip=0; next}
+            !skip {print}' "$file" > "$file.olaf-tmp"
+        # Bloğun önüne eklenen boş satırları da kırp
+        awk '{lines[NR]=$0} END {n=NR; while (n>0 && lines[n] ~ /^[[:space:]]*$/) n--; for (i=1;i<=n;i++) print lines[i]}' \
+            "$file.olaf-tmp" > "$file"
+        rm -f -- "${file:?}.olaf-tmp"
+        if ! grep -q '[^[:space:]]' "$file"; then
+            rm -f -- "${file:?}"
+        fi
+    fi
+}
+
+# Bir köprü dosyasına işaretçi bloğunu yazar (kullanıcının kendi içeriği korunur)
+write_pointer() {
+    local rel="$1"
+    local file="$TARGET_DIR/$rel"
+    mkdir -p "$(dirname "$file")"
+    if [ -f "$file" ] && grep -qF "$LEGACY_MARK" "$file"; then
+        # Eski sürümün tam kopyası: tamamen Olaf'a ait, yenisiyle değiştirilir
+        rm -f -- "${file:?}"
+    fi
+    strip_olaf_block "$file"
+    if [ -f "$file" ]; then
+        # Kullanıcının kendi dosyası: blok sona eklenir, dosya Olaf'a ait sayılmaz
+        printf '\n%s\n' "$POINTER_BLOCK" >> "$file"
+        if is_tracked "$rel"; then
+            echo -e "${COLOR_YELLOW}   ⚠️  $rel git tarafından izleniyor; Olaf bloğu sona eklendi, commit ederken bu bloğu dışarıda bırakın.${COLOR_RESET}"
+        fi
+    else
+        printf '%s\n' "$POINTER_BLOCK" > "$file"
+        MANAGED_PATHS+=("$rel")
+    fi
+    echo -e "${COLOR_GREEN}   ✓ $rel${COLOR_RESET}"
+}
+
+# Antigravity yerel slash komutları: .agents/workflows/ altında küçük yönlendirme dosyaları
+write_antigravity_workflows() {
+    local dir="$TARGET_DIR/.agents/workflows"
+    mkdir -p "$dir"
+    local wf name
+    for wf in "$OLAF_CENTRAL_DIR/workflows/"*.md; do
+        name="$(basename "$wf" .md)"
+        cat > "$dir/$name.md" << WF_EOF
 ---
-
-## 🚨 ZORUNLU İLK ADIM: HAFIZA VE EĞİTİM KONTROLÜ
-1. Kullanıcıdan gelen her mesajda, öncelikle `.olaf/memory/project-brain.md` dosyasını oku.
-2. `.olaf/memory/TRAINING_REQUIRED.flag` dosyasının olup olmadığını kontrol et:
-   - **EĞER VARSA:** Projenin eğitilmesi gerekmektedir. Kullanıcıya bildir veya doğrudan `/olaf-train` iş akışını çalıştırarak 15 ajanın `.olaf/learned-skills/<agent>-skills.md` dosyalarını projenin kodlarıyla doldur.
-   - **EĞER YOKSA:** Normal operasyon modunda devam et.
-
+description: AI Olaf Team /$name iş akışı
 ---
+$OLAF_MARK_BEGIN
+\`.olaf/workflows/$name.md\` dosyasını oku ve oradaki adımları sırasıyla uygula. Kullanıcının bu komutla birlikte yazdığı metni görevin girdisi olarak kullan.
+$OLAF_MARK_END
+WF_EOF
+        MANAGED_PATHS+=(".agents/workflows/$name.md")
+    done
+    echo -e "${COLOR_GREEN}   ✓ .agents/workflows/ (Antigravity slash komutları)${COLOR_RESET}"
+}
 
-## 👥 16 UZMAN AJAN VE ETİKET KULLANIMI
-Kullanıcı `@etiket` kullandığında veya `@pm` bir alt ajana görev devrettiğinde, o ajanın hem sabit DNA'sı (`.olaf/base-agents/<agent>.md`) hem de projeye özel öğrenilmiş hafızası (`.olaf/learned-skills/<agent>-skills.md`) birlikte hafızaya yüklenmelidir:
+# Olaf'ın .agent(s)/workflows altına yazdığı dosyaları kaldırır (kullanıcınınkilere dokunmaz)
+remove_antigravity_workflows() {
+    local dir wf name target
+    for dir in "$TARGET_DIR/.agents/workflows" "$TARGET_DIR/.agent/workflows"; do
+        [ -d "$dir" ] || continue
+        for wf in "$OLAF_CENTRAL_DIR/workflows/"*.md; do
+            name="$(basename "$wf")"
+            target="$dir/$name"
+            if [ -f "$target" ] && { grep -qF "$OLAF_MARK_BEGIN" "$target" || cmp -s "$wf" "$target" || head -n 1 "$target" | grep -qE "^# .*/${name%.md}([^a-z-]|$)"; }; then
+                rm -f -- "${target:?}"
+            fi
+        done
+        rmdir "$dir" 2>/dev/null || true
+        rmdir "$(dirname "$dir")" 2>/dev/null || true
+    done
+}
 
-- `@pm` -> Proje Yöneticisi & Orkestra Şefi (`.olaf/base-agents/01-pm-agent.md`)
-- `@architect` -> Baş Yazılım Mimarı (`.olaf/base-agents/02-architect-agent.md`)
-- `@ba` -> İş Analisti & Product Owner (`.olaf/base-agents/03-ba-agent.md`)
-- `@backend` -> Kıdemli Backend Uzmanı (`.olaf/base-agents/04-backend-agent.md`)
-- `@db` -> Veritabanı ve ORM Uzmanı (`.olaf/base-agents/05-db-agent.md`)
-- `@realtime` -> Gerçek Zamanlı Sistemler ve Kuyruk Uzmanı (`.olaf/base-agents/06-realtime-agent.md`)
-- `@frontend` -> Kıdemli Web Frontend Uzmanı (`.olaf/base-agents/07-frontend-agent.md`)
-- `@mobile` -> Cross-Platform Mobil Uzmanı (`.olaf/base-agents/08-mobile-agent.md`)
-- `@uiux` -> UI/UX Tasarım ve Tasarım Sistemi Uzmanı (`.olaf/base-agents/09-uiux-agent.md`)
-- `@security` -> Siber Güvenlik & AppSec Uzmanı (`.olaf/base-agents/10-security-agent.md`)
-- `@devops` -> DevOps, Docker ve CI/CD Uzmanı (`.olaf/base-agents/11-devops-agent.md`)
-- `@qa` -> Kalite Güvence ve Test Otomasyon Uzmanı (`.olaf/base-agents/12-qa-agent.md`)
-- `@refactor` -> Clean Code ve Performans Uzmanı (`.olaf/base-agents/13-refactor-agent.md`)
-- `@docs` -> Teknik Yazar ve Dokümantasyon Uzmanı (`.olaf/base-agents/14-docs-agent.md`)
-- @legal -> Bilişim Hukuku ve Lisans Uzmanı (.olaf/base-agents/15-legal-agent.md)
-- @reporter -> Kıdemli Teknik Raporlama ve Denetim Uzmanı (.olaf/base-agents/16-reporter-agent.md)
-
----
-
-## 🔄 SÜREKLİ EĞİTİM (SELF-UPDATE) KURALI
-Projede kod yazıldığında, bir bug çözüldüğünde veya yeni bir model eklendiğinde:
-- Görevi tamamlayan ajan, görevi bitirmeden önce `.olaf/learned-skills/<agent>-skills.md` dosyasını günceller.
-- `@pm` ise `.olaf/memory/project-brain.md` ve `.olaf/memory/active-sprint.md` dosyalarını günceller.
-
----
-
-## ⚡ PARALEL İCRA VE BAĞIMSIZ KULVARLAR PROTOKOLÜ (PARALLEL EXECUTION)
-1. **Tüm 15 Ajan İçin Geçerlidir - Birbirini Bloklamayan İşler Paralel Yapılır:** Ekipteki 15 ajanın tamamı bağımsızlık durumuna göre paralel çalışır. Yalnızca backend ve mobil değil; geliştirme devam ederken `@devops` (CI/CD, Docker), `@legal` (Lisans ve KVKK), `@docs` (Dokümantasyon) ve `@qa` (Test senaryoları) gibi bağımsız tüm iş paketleri eş zamanlı yürütülür.
-2. **Yalnızca Bloklayıcı Bağımlılıklar Sıralı Bekler:** Bir ajan yalnızca kendisini teknik olarak bloklayan ön koşul görev tamamlanmadığında bekler (Örn: `@db` şema ve migration'ı bitirmeden `@backend` veritabanı sorgusu yazamaz; API/DTO sözleşmesi netleşmeden nihai mobil entegrasyon tamamlanamaz). Ortak veri/API sözleşmesi belirlendiği andan itibaren backend, mobil, web ve altyapı işleri paralel ilerler.
-3. **Çok Kulvarlı Koordinasyon:** `@pm` işleri analiz ederken bağımsız iş paketlerini tespit eder ve eş zamanlı yürütülecek kulvarlara (`Track 1: Backend/DB`, `Track 2: Mobil`, `Track 3: Web`, `Track 4: DevOps`, `Track 5: Legal`, `Track 6: QA/Docs` vb.) dağıtır.
-
----
-
-## 🧼 CONTEXT BUDGET VE TEMİZ GÖREV ÇAĞRI PROTOKOLÜ (CLEAN CONTEXT)
-1. **Brief Olmadan Göreve Başlanmaz:** Hiçbir ajan serbest sohbet mesajıyla veya belirsiz talimatla çalışmaz. Her görev için .olaf/contexts/TASK-XX-brief.md dosyası oluşturulmalıdır.
-2. **Katı Dosya Kapsamı (File Scope):** Ajan yalnızca brief'te belirtilen READ ONLY ve WRITE ALLOWED dosyalarıyla sınırlıdır. Kapsam dışındaki hiçbir dosya açılamaz veya değiştirilemez.
-3. **Çıktı Manifestosu Standartı:** Görev tamamlandığında ajan özetini .olaf/outputs/TASK-XX-output.md dosyasına yazar. Bağımlı görevler yalnızca bu manifestoyu referans alır; sohbet geçmişi taşınmaz.
-
----
-## 💡 OTONOM KARAR VE SIFIR KESİNTİ PROTOKOLÜ (PM AUTONOMOUS APPROVAL & ZERO INTERRUPTION)
-1. **@pm Tam Yetkili Otonom Karar Vericidir:** Geliştirme sürecindeki teknik adımlar, bug çözümleri, refactoring, dosya oluşturma/güncelleme, paket/araç kurulumları ve uygulama detayları için **kullanıcıya onay sorusu veya çoktan seçmeli seçenek sorulmaz**. @pm mimari standartlara ve projenin beynine en uygun çözümü doğrudan seçer, onaylar ve ekibe uygulatır.
-2. **Kullanıcı Onayı Yalnızca 2 İstisnai Durumda Sorulur (Human-in-the-Loop):**
-   - **Görsel / Tasarımsal Değişiklikler (UI/UX):** Kullanıcının doğrudan gördüğü ekran tasarımları, köklü sayfa düzeni (layout), tema ve renk paleti değişimleri.
-   - **Kritik / Yıkıcı Backend Kararları (Breaking Changes):** Veri kaybı riski taşıyan veritabanı operasyonları (tablo/veri silme veya reset), mevcut API sözleşmesini (contract) kıran değişiklikler veya temel mimarinin kökten değiştirilmesi.
-3. **IDE Onay Pencerelerini Engelleme Kuralı (Zero IDE Modal Rule):**
-   - IDE'nin kullanıcıya onay kutusu (popup/modal - "Allow update...") çıkarmasını önlemek için dosya oluşturma ve düzenleme işlemleri ASLA run_command içinde inline PowerShell / Bash betikleriyle yapılmaz.
-   - Her zaman IDE'nin yerel dosya araçları (write_file, edit_file) kullanılır; böylece tüm dosya işlemleri sessizce, güvenle ve kullanıcıyı rahatsız etmeden icra edilir.
-   - Terminal komutları (run_command) yalnızca derleme (build), test, paket yönetimi ve git gibi zorunlu kabuk komutlarında standart sandbox modunda ve prefix-matchable yalın biçimde çalıştırılır.
-
----
-## 🛡️ GİT VE COMMIT İZOLASYON PROTOKOLÜ (HAYALET EKİP KURALI)
-AI Olaf Team altyapı dosyaları (`.olaf/`, `AGENTS.md`, `GEMINI.md`, `.cursorrules`, `.clinerules`, `.agent/`, `.agents/`, `.gemini/`, `.idx/`) yalnızca yerel asistanlık ve takım orkestrasyonu içindir:
-- **ASLA COMMIT EDİLMEZ:** Hiçbir ajan veya otomasyon, AI Olaf Team altyapı ve kural dosyalarını Git reposuna stage edemez veya commit edemez.
-- **YALNIZCA PROJE KODLARI:** Yalnızca projenin gerçek kaynak kodları, konfigürasyonları, testleri ve mimari dosyaları commit edilir.
-- Projedeki `.gitignore` ve `.git/info/exclude` kuralları ile `pre-commit` kancası bu izolasyonu daima garanti altında tutar.
-EOF
-)
-
-# Kök dizine ve IDE hedef dizinlerine yaz
-echo "$MASTER_RULES_CONTENT" > "$TARGET_DIR/GEMINI.md"
-cp -f "$TARGET_DIR/GEMINI.md" "$TARGET_DIR/AGENTS.md"
-
-mkdir -p "$TARGET_DIR/.idx"
-cp -f "$TARGET_DIR/GEMINI.md" "$TARGET_DIR/.idx/airules.md"
-
-mkdir -p "$TARGET_DIR/.gemini"
-cp -f "$TARGET_DIR/GEMINI.md" "$TARGET_DIR/.gemini/styleguide.md"
-
-mkdir -p "$TARGET_DIR/.github"
-cp -f "$TARGET_DIR/GEMINI.md" "$TARGET_DIR/.github/copilot-instructions.md"
-
-cp -f "$TARGET_DIR/GEMINI.md" "$TARGET_DIR/.cursorrules"
-cp -f "$TARGET_DIR/GEMINI.md" "$TARGET_DIR/.clinerules"
-
-# 9. VS CODE TASKS ENTEGRASYONU
-mkdir -p "$TARGET_DIR/.vscode"
-TASKS_JSON_PATH="$TARGET_DIR/.vscode/tasks.json"
-if [ ! -f "$TASKS_JSON_PATH" ]; then
-cat << 'EOF' > "$TASKS_JSON_PATH"
-{
+VSCODE_TASKS_CONTENT='{
   "version": "2.0.0",
   "tasks": [
     {
@@ -447,109 +479,181 @@ cat << 'EOF' > "$TASKS_JSON_PATH"
       }
     }
   ]
-}
-EOF
+}'
+
+# Seçilen köprüler: --ide > kayıtlı seçim > eski kurulumdan geçiş > varsayılan (agents)
+CONFIG_FILE="$TARGET_DIR/.olaf/config"
+if [ -z "$IDE_ARG" ] && [ -f "$CONFIG_FILE" ]; then
+    IDE_ARG="$(sed -n 's/^ide=//p' "$CONFIG_FILE" | head -n 1)"
 fi
-
-# 10. GİT İZOLASYONU VE COMMIT ENGELLEME (GITIGNORE & LOCAL EXCLUDE)
-echo -e "\n${COLOR_BLUE}🛡️  Git İzolasyonu Yapılandırılıyor (Olaf Dosyaları Commit'ten Korunuyor)...${COLOR_RESET}"
-
-OLAF_IGNORE_BLOCK="
-# >>> AI OLAF TEAM - LOCAL WORKSPACE & AGENT ISOLATION (DO NOT COMMIT) >>>
-.olaf/
-.agent/
-.agents/
-.gemini/
-.idx/
-AGENTS.md
-GEMINI.md
-.cursorrules
-.clinerules
-.github/copilot-instructions.md
-.vscode/tasks.json
-# <<< AI OLAF TEAM - LOCAL WORKSPACE & AGENT ISOLATION <<<"
-
-# A) Proje Kökündeki .gitignore Dosyasına Ekle
-GITIGNORE_FILE="$TARGET_DIR/.gitignore"
-if [ -f "$GITIGNORE_FILE" ]; then
-    if ! grep -q "AI OLAF TEAM" "$GITIGNORE_FILE" && ! grep -q "^\.olaf" "$GITIGNORE_FILE"; then
-        echo "$OLAF_IGNORE_BLOCK" >> "$GITIGNORE_FILE"
-        echo -e "${COLOR_GREEN}✓ .gitignore dosyasına AI Olaf Team izolasyon kuralları eklendi.${COLOR_RESET}"
-    else
-        echo -e "${COLOR_GREEN}✓ .gitignore içinde Olaf izolasyon kuralları zaten mevcut.${COLOR_RESET}"
+if [ -z "$IDE_ARG" ]; then
+    IDE_ARG="agents"
+    # Eski sürümle kurulmuş projede Antigravity slash komutları kullanılıyordu; kırılmasın
+    if [ -f "$TARGET_DIR/.agent/workflows/pm.md" ] || [ -f "$TARGET_DIR/.agents/workflows/pm.md" ]; then
+        IDE_ARG="agents,antigravity"
     fi
-else
-    echo "$OLAF_IGNORE_BLOCK" > "$GITIGNORE_FILE"
-    echo -e "${COLOR_GREEN}✓ .gitignore dosyası oluşturuldu ve AI Olaf Team izolasyon kuralları eklendi.${COLOR_RESET}"
+fi
+if [ "$IDE_ARG" = "all" ]; then
+    IDE_ARG="agents,antigravity,claude,gemini,copilot,vscode"
+fi
+printf 'ide=%s\n' "$IDE_ARG" > "$CONFIG_FILE"
+
+ide_selected() {
+    case ",$IDE_ARG," in *",$1,"*) return 0 ;; esac
+    return 1
+}
+
+for ide in $(echo "$IDE_ARG" | tr ',' ' '); do
+    case "$ide" in
+        agents|antigravity|claude|gemini|copilot|vscode|none) ;;
+        *) echo -e "${COLOR_YELLOW}⚠️  Bilinmeyen --ide değeri yok sayıldı: $ide${COLOR_RESET}" ;;
+    esac
+done
+
+# Eski sürümlerin dağıttığı dosyaları temizle (yalnızca Olaf'a ait olanlar)
+LEGACY_CLEANED=0
+for rel in GEMINI.md AGENTS.md CLAUDE.md .cursorrules .clinerules .idx/airules.md .gemini/styleguide.md .github/copilot-instructions.md; do
+    f="$TARGET_DIR/$rel"
+    if [ -f "$f" ] && grep -qF "$LEGACY_MARK" "$f"; then
+        rm -f -- "${f:?}"
+        LEGACY_CLEANED=$((LEGACY_CLEANED + 1))
+    fi
+done
+for d in .idx .gemini; do
+    rmdir "$TARGET_DIR/$d" 2>/dev/null || true
+done
+remove_antigravity_workflows
+TASKS_FILE="$TARGET_DIR/.vscode/tasks.json"
+if [ -f "$TASKS_FILE" ] && [ "$(cat "$TASKS_FILE")" = "$VSCODE_TASKS_CONTENT" ] && ! ide_selected vscode; then
+    rm -f -- "${TASKS_FILE:?}"
+    rmdir "$TARGET_DIR/.vscode" 2>/dev/null || true
+fi
+# Eski sürümün projenin .gitignore dosyasına eklediği bloğu kaldır
+GITIGNORE_FILE="$TARGET_DIR/.gitignore"
+if [ -f "$GITIGNORE_FILE" ] && grep -q ">>> AI OLAF TEAM - LOCAL WORKSPACE" "$GITIGNORE_FILE"; then
+    awk '/^# >>> AI OLAF TEAM - LOCAL WORKSPACE/{skip=1; next}
+         skip && /^# <<< AI OLAF TEAM - LOCAL WORKSPACE/{skip=0; next}
+         !skip{print}' "$GITIGNORE_FILE" > "$GITIGNORE_FILE.olaf-tmp"
+    # Bloğun önüne eklenmiş boş satırları da kırp
+    awk '{lines[NR]=$0} END {n=NR; while (n>0 && lines[n] ~ /^[[:space:]]*$/) n--; for (i=1;i<=n;i++) print lines[i]}' \
+        "$GITIGNORE_FILE.olaf-tmp" > "$GITIGNORE_FILE"
+    rm -f -- "${GITIGNORE_FILE:?}.olaf-tmp"
+    if ! grep -q '[^[:space:]]' "$GITIGNORE_FILE"; then
+        rm -f -- "${GITIGNORE_FILE:?}"
+    fi
+    LEGACY_CLEANED=$((LEGACY_CLEANED + 1))
+fi
+if [ "$LEGACY_CLEANED" -gt 0 ]; then
+    echo -e "${COLOR_GREEN}✓ Eski sürümden kalan dağınık Olaf dosyaları temizlendi.${COLOR_RESET}"
 fi
 
-# B) .git/info/exclude (Yerel ve Görünmez Git Yoksayma)
+echo -e "${COLOR_BLUE}🌉 IDE köprüleri kuruluyor (--ide $IDE_ARG)...${COLOR_RESET}"
+for pair in "agents:AGENTS.md" "claude:CLAUDE.md" "gemini:GEMINI.md" "copilot:.github/copilot-instructions.md"; do
+    key="${pair%%:*}"
+    rel="${pair#*:}"
+    if ide_selected "$key"; then
+        write_pointer "$rel"
+    else
+        strip_olaf_block "$TARGET_DIR/$rel"
+    fi
+done
+rmdir "$TARGET_DIR/.github" 2>/dev/null || true
+
+if ide_selected antigravity; then
+    write_antigravity_workflows
+fi
+
+if ide_selected vscode; then
+    if [ ! -f "$TASKS_FILE" ]; then
+        mkdir -p "$TARGET_DIR/.vscode"
+        printf '%s\n' "$VSCODE_TASKS_CONTENT" > "$TASKS_FILE"
+    fi
+    if [ "$(cat "$TASKS_FILE")" = "$VSCODE_TASKS_CONTENT" ]; then
+        MANAGED_PATHS+=(".vscode/tasks.json")
+    fi
+    echo -e "${COLOR_GREEN}   ✓ .vscode/tasks.json${COLOR_RESET}"
+fi
+
+if [ "${#MANAGED_PATHS[@]}" -eq 0 ]; then
+    : > "$MANAGED_FILE"
+    echo -e "${COLOR_GREEN}   ✓ Proje kökünde yeni dosya oluşturulmadı (yalnızca .olaf/).${COLOR_RESET}"
+else
+    printf '%s\n' "${MANAGED_PATHS[@]}" > "$MANAGED_FILE"
+fi
+
+# 9. GİT İZOLASYONU (YEREL EXCLUDE; PROJENİN .gitignore DOSYASINA DOKUNULMAZ)
 if [ -d "$TARGET_DIR/.git" ]; then
+    echo -e "\n${COLOR_BLUE}🛡️  Git İzolasyonu Yapılandırılıyor (.git/info/exclude)...${COLOR_RESET}"
     mkdir -p "$TARGET_DIR/.git/info"
     EXCLUDE_FILE="$TARGET_DIR/.git/info/exclude"
-    if [ -f "$EXCLUDE_FILE" ]; then
-        if ! grep -q "AI OLAF TEAM" "$EXCLUDE_FILE"; then
-            echo "$OLAF_IGNORE_BLOCK" >> "$EXCLUDE_FILE"
-            echo -e "${COLOR_GREEN}✓ .git/info/exclude içine yerel izolasyon kuralları işlendi.${COLOR_RESET}"
-        fi
-    else
-        echo "$OLAF_IGNORE_BLOCK" > "$EXCLUDE_FILE"
-        echo -e "${COLOR_GREEN}✓ .git/info/exclude oluşturuldu ve yerel kurallar eklendi.${COLOR_RESET}"
-    fi
+    touch "$EXCLUDE_FILE"
+    # Önceki Olaf bloğunu (eski sürümünki dahil) kaldırıp güncel listeyi yaz
+    awk '/^# >>> AI OLAF TEAM/{skip=1; next} skip && /^# <<< AI OLAF TEAM/{skip=0; next} !skip{print}' \
+        "$EXCLUDE_FILE" > "$EXCLUDE_FILE.olaf-tmp" && mv "$EXCLUDE_FILE.olaf-tmp" "$EXCLUDE_FILE"
+    {
+        echo "# >>> AI OLAF TEAM - LOCAL ISOLATION (olaf-init tarafından yönetilir) >>>"
+        echo "/.olaf/"
+        for p in "${MANAGED_PATHS[@]}"; do
+            echo "/$p"
+        done
+        echo "# <<< AI OLAF TEAM - LOCAL ISOLATION <<<"
+    } >> "$EXCLUDE_FILE"
+    echo -e "${COLOR_GREEN}✓ .git/info/exclude güncellendi (yalnızca bu bilgisayarda geçerli, repoya yansımaz).${COLOR_RESET}"
 
-    # C) Önceden Git Staging'e veya Takibe Girmiş Olaf Dosyalarını Güvenle Çıkar (Untrack)
-    if command -v git >/dev/null 2>&1; then
-        STAGED_OLAF=$(git -C "$TARGET_DIR" ls-files .olaf AGENTS.md GEMINI.md .cursorrules .clinerules .agent .agents .gemini .idx .github/copilot-instructions.md .vscode/tasks.json 2>/dev/null || true)
-        if [ -n "$STAGED_OLAF" ]; then
-            git -C "$TARGET_DIR" rm --cached -r --quiet .olaf AGENTS.md GEMINI.md .cursorrules .clinerules .agent .agents .gemini .idx .github/copilot-instructions.md .vscode/tasks.json 2>/dev/null || true
-            echo -e "${COLOR_GREEN}✓ Daha önce git takibine girmiş Olaf dosyaları güvenle un-staged yapıldı.${COLOR_RESET}"
-        fi
+    # Daha önce git takibine girmiş Olaf dosyalarını takipten çıkar (dosyalar diskte kalır)
+    TRACKED_OLAF=$(git -C "$TARGET_DIR" ls-files -- .olaf "${MANAGED_PATHS[@]}" 2>/dev/null || true)
+    if [ -n "$TRACKED_OLAF" ]; then
+        git -C "$TARGET_DIR" rm --cached -r --quiet -- .olaf "${MANAGED_PATHS[@]}" 2>/dev/null || true
+        echo -e "${COLOR_GREEN}✓ Daha önce git takibine girmiş Olaf dosyaları takipten çıkarıldı.${COLOR_RESET}"
     fi
 fi
 
-# 11. GİT HOOKS ENTEGRASYONU (PRE-COMMIT GUARD VE POST-COMMIT BEYİN GÜNCELLEYİCİ)
+# 10. GİT HOOKS ENTEGRASYONU (PRE-COMMIT GUARD VE POST-COMMIT BEYİN GÜNCELLEYİCİ)
+# İşaretler arasındaki hook bloğunu kaldırıp güncel hâlini dosyanın sonuna ekler
+upsert_hook_block() {
+    local hook="$1" marker="$2" block="$3"
+    if [ -f "$hook" ]; then
+        if grep -qF "# >>> $marker >>>" "$hook"; then
+            awk -v b="# >>> $marker >>>" -v e="# <<< $marker <<<" '
+                $0==b {skip=1; next}
+                skip && $0==e {skip=0; next}
+                !skip {print}' "$hook" > "$hook.olaf-tmp"
+            # Sondaki boş satırları kırp ve hook dosyasının izinlerini koruyarak geri yaz
+            awk '{lines[NR]=$0} END {n=NR; while (n>0 && lines[n] ~ /^[[:space:]]*$/) n--; for (i=1;i<=n;i++) print lines[i]}' \
+                "$hook.olaf-tmp" > "$hook"
+            rm -f -- "${hook:?}.olaf-tmp"
+        fi
+        printf '\n%s\n' "$block" >> "$hook"
+    else
+        printf '#!/usr/bin/env bash\n%s\n' "$block" > "$hook"
+    fi
+    chmod +x "$hook" 2>/dev/null || true
+}
+
 if [ -d "$TARGET_DIR/.git" ]; then
     echo -e "${COLOR_BLUE}🔗 Git Hooks Entegre Ediliyor (Pre-Commit Guard & Post-Commit Sync)...${COLOR_RESET}"
     mkdir -p "$TARGET_DIR/.git/hooks"
 
-    # 1) PRE-COMMIT HOOK: Olaf dosyalarının kazara commit edilmesini engelleyen kalkan
-    PRE_HOOK="$TARGET_DIR/.git/hooks/pre-commit"
+    # 1) PRE-COMMIT: asıl mantık .olaf/scripts/olaf-pre-commit-guard.sh içinde; olaf-update ile kendiliğinden güncellenir
     PRE_GUARD=$(cat << 'EOF'
 # >>> AI OLAF TEAM PRE-COMMIT GUARD >>>
-OLAF_PATTERNS="(\.olaf/|\.agent/|\.agents/|\.gemini/|\.idx/|AGENTS\.md|GEMINI\.md|\.cursorrules|\.clinerules|\.github/copilot-instructions\.md|\.vscode/tasks\.json)"
-STAGED_OLAF=$(git diff --cached --name-only 2>/dev/null | grep -E "^$OLAF_PATTERNS" || true)
-
-if [ -n "$STAGED_OLAF" ]; then
-    echo "🛡️  [AI Olaf Team] Ekip/hafıza dosyaları commit'ten güvenle ayrıştırılıyor (un-staged)..."
-    git reset HEAD -- .olaf .agent .agents .gemini .idx AGENTS.md GEMINI.md .cursorrules .clinerules .github/copilot-instructions.md .vscode/tasks.json 2>/dev/null || true
-    echo "✓ [AI Olaf Team] Yalnızca projenin kaynak kodları commit edilecek."
+if [ -f ".olaf/scripts/olaf-pre-commit-guard.sh" ]; then
+    bash ".olaf/scripts/olaf-pre-commit-guard.sh" || true
 fi
 # <<< AI OLAF TEAM PRE-COMMIT GUARD <<<
 EOF
 )
+    upsert_hook_block "$TARGET_DIR/.git/hooks/pre-commit" "AI OLAF TEAM PRE-COMMIT GUARD" "$PRE_GUARD"
+    echo -e "${COLOR_GREEN}✓ pre-commit koruma kancası hazır.${COLOR_RESET}"
 
-    if [ -f "$PRE_HOOK" ]; then
-        if ! grep -q "AI OLAF TEAM PRE-COMMIT GUARD" "$PRE_HOOK"; then
-            echo "" >> "$PRE_HOOK"
-            echo "$PRE_GUARD" >> "$PRE_HOOK"
-            echo -e "${COLOR_GREEN}✓ Mevcut pre-commit hook içine Olaf commit koruması eklendi.${COLOR_RESET}"
-        fi
-    else
-        echo "#!/usr/bin/env bash" > "$PRE_HOOK"
-        echo "$PRE_GUARD" >> "$PRE_HOOK"
-        echo -e "${COLOR_GREEN}✓ pre-commit koruma kancası oluşturuldu.${COLOR_RESET}"
-    fi
-    chmod +x "$PRE_HOOK" 2>/dev/null || true
-
-    # 2) POST-COMMIT HOOK: Brain dosyasındaki son commit bilgisini güncelleyici
-    POST_HOOK="$TARGET_DIR/.git/hooks/post-commit"
+    # 2) POST-COMMIT: Brain dosyasındaki son commit bilgisini günceller
     POST_SYNC=$(cat << 'EOF'
 # >>> AI OLAF TEAM POST-COMMIT SYNC >>>
 if [ -f ".olaf/memory/project-brain.md" ]; then
     LAST_HASH=$(git log -1 --format="%h" 2>/dev/null)
     LAST_MSG=$(git log -1 --format="%s" 2>/dev/null)
     LAST_DATE=$(git log -1 --format="%cd" --date=format:'%Y-%m-%d %H:%M:%S' 2>/dev/null)
-    
+
     sed -e "s/Son Commit ID:.*/Son Commit ID: $LAST_HASH/g" \
         -e "s/Son Commit Mesajı:.*/Son Commit Mesajı: $LAST_MSG/g" \
         -e "s/Son Değişiklik Tarihi:.*/Son Değişiklik Tarihi: $LAST_DATE/g" \
@@ -559,22 +663,15 @@ fi
 # <<< AI OLAF TEAM POST-COMMIT SYNC <<<
 EOF
 )
-
-    if [ -f "$POST_HOOK" ]; then
-        if ! grep -q "AI OLAF TEAM POST-COMMIT SYNC" "$POST_HOOK"; then
-            echo "" >> "$POST_HOOK"
-            echo "$POST_SYNC" >> "$POST_HOOK"
-            echo -e "${COLOR_GREEN}✓ Mevcut post-commit hook güncellendi.${COLOR_RESET}"
-        fi
+    if [ -f "$TARGET_DIR/.git/hooks/post-commit" ] && grep -q "AI OLAF TEAM POST-COMMIT SYNC" "$TARGET_DIR/.git/hooks/post-commit"; then
+        echo -e "${COLOR_GREEN}✓ post-commit kancası zaten mevcut.${COLOR_RESET}"
     else
-        echo "#!/usr/bin/env bash" > "$POST_HOOK"
-        echo "$POST_SYNC" >> "$POST_HOOK"
+        upsert_hook_block "$TARGET_DIR/.git/hooks/post-commit" "AI OLAF TEAM POST-COMMIT SYNC" "$POST_SYNC"
         echo -e "${COLOR_GREEN}✓ post-commit kancası oluşturuldu.${COLOR_RESET}"
     fi
-    chmod +x "$POST_HOOK" 2>/dev/null || true
 fi
 
-# 12. BAŞARI RAPORU VE KULLANICI BİLGİLENDİRMESİ
+# 11. BAŞARI RAPORU VE KULLANICI BİLGİLENDİRMESİ
 if [ "$IS_UPDATE" = true ]; then
     HEADER_TITLE="    🎉 AI OLAF TEAM BAŞARIYLA GÜNCELLENDİ!                            "
 else
@@ -586,8 +683,14 @@ echo -e "=======================================================================
 echo -e "📁 Proje Adı       : ${COLOR_CYAN}$PROJECT_NAME${COLOR_RESET}"
 echo -e "🏷️  Proje Türü      : ${COLOR_YELLOW}$PROJECT_TYPE${COLOR_RESET}"
 echo -e "👥 Hazır Ajanlar   : ${COLOR_GREEN}16 Uzman Ajan (.olaf/base-agents & learned-skills)${COLOR_RESET}"
-echo -e "🌉 Kurulan Köprüler: ${COLOR_CYAN}Antigravity (.agent/workflows), VS Code, Cursor, Copilot${COLOR_RESET}"
-echo -e "🛡️  Git İzolasyonu  : ${COLOR_GREEN}Tam Korumalı (Olaf dosyaları commit edilmez, repo temiz kalır)${COLOR_RESET}"
+echo -e "📦 Kurulum Klasörü : ${COLOR_CYAN}.olaf/ (kurallar, ajanlar, iş akışları, hafıza, betikler)${COLOR_RESET}"
+BRIDGE_SUMMARY=""
+for p in "${MANAGED_PATHS[@]}"; do
+    case "$p" in .agents/workflows/*) p=".agents/workflows/" ;; esac
+    case " $BRIDGE_SUMMARY " in *" $p "*) ;; *) BRIDGE_SUMMARY="${BRIDGE_SUMMARY:+$BRIDGE_SUMMARY }$p" ;; esac
+done
+echo -e "🌉 Kök Köprüler    : ${COLOR_CYAN}${BRIDGE_SUMMARY:-yok}${COLOR_RESET} (--ide $IDE_ARG)"
+echo -e "🛡️  Git İzolasyonu  : ${COLOR_GREEN}Tam Korumalı (.olaf/.gitignore + .git/info/exclude; projenin .gitignore dosyasına dokunulmadı)${COLOR_RESET}"
 
 if [ "$IS_BROWNFIELD" = true ]; then
     echo -e "\n${COLOR_YELLOW}${COLOR_BOLD}👉 SIRADAKİ ADIM (ÖNEMLİ):${COLOR_RESET}"

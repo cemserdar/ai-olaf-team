@@ -239,27 +239,21 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
             ""
         }
 
-        if ($globalExContent -notmatch "AI OLAF TEAM") {
-            $olafGlobalBlock = @"
-
-# >>> AI OLAF TEAM - GLOBAL GIT IGNORE (DO NOT COMMIT) >>>
-.olaf/
-.agent/
-.agents/
-.gemini/
-.idx/
-AGENTS.md
-GEMINI.md
-.cursorrules
-.clinerules
-.github/copilot-instructions.md
-# <<< AI OLAF TEAM - GLOBAL GIT IGNORE <<<
-"@
-            Add-Content -LiteralPath $globalExcludes -Value $olafGlobalBlock -Encoding UTF8
-            Write-Host "$cGreen$symCheck Git Global Ignore Yapılandırıldı:$cReset $globalExcludes (Tüm projelerde Olaf dosyaları otomatik hariç tutulur)"
-        } else {
-            Write-Host "$cGreen$symCheck Git Global Ignore zaten koruma altında:$cReset $globalExcludes"
+        # Eski sürümün geniş listesini (AGENTS.md, GEMINI.md, .agents/ ...) kaldır: bu satırlar
+        # kullanıcının diğer projelerindeki kendi AGENTS.md dosyalarını da gizliyordu.
+        $keptLines = New-Object System.Collections.Generic.List[string]
+        $skipBlock = $false
+        foreach ($line in ($globalExContent -replace "`r`n", "`n" -split "`n")) {
+            if (-not $skipBlock -and $line -like "# >>> AI OLAF TEAM - GLOBAL GIT IGNORE*") { $skipBlock = $true; continue }
+            if ($skipBlock -and $line -like "# <<< AI OLAF TEAM - GLOBAL GIT IGNORE*") { $skipBlock = $false; continue }
+            if (-not $skipBlock) { $keptLines.Add($line) }
         }
+        while ($keptLines.Count -gt 0 -and $keptLines[$keptLines.Count - 1].Trim() -eq "") { $keptLines.RemoveAt($keptLines.Count - 1) }
+        $keptLines.Add("# >>> AI OLAF TEAM - GLOBAL GIT IGNORE (DO NOT COMMIT) >>>")
+        $keptLines.Add(".olaf/")
+        $keptLines.Add("# <<< AI OLAF TEAM - GLOBAL GIT IGNORE <<<")
+        [System.IO.File]::WriteAllText($globalExcludes, (($keptLines -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+        Write-Host "$cGreen$symCheck Git Global Ignore Yapılandırıldı:$cReset $globalExcludes (Tüm projelerde .olaf/ otomatik hariç tutulur)"
     } catch {
         Write-Host "$cYellow$symWarn Git global ignore yapılandırılamadı, ancak proje bazlı izolasyon devrede olacak.$cReset"
     }
