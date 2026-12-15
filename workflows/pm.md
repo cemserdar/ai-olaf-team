@@ -38,7 +38,7 @@ Kullanıcıdan gelen yeni özellik, hata düzeltme, mimari değişiklik veya opt
    - Ajanları çağırırken geçmiş sohbeti değil, yalnızca bu brief dosyasını aktar. Brief hazır olmadan ajan çağrılamaz.
 
 ### ADIM 3: AJANLARIN İCRASI (ÇOK KULVARLI PARALEL İCRA MATRİSİ)
-`@pm` olarak kurulu ekibi bağımsızlık durumuna göre paralel kulvarlarda koordine et. Kurulu ajanlar ve model katmanları `.olaf/agents.tsv` dosyasındadır: listede olmayan bir ajanın işini en yakın kurulu ajana ver ve kullanıcıya `olaf-init --add <ajan>` öner. Alt ajan başlatabiliyorsan (ör. Claude Code `olaf-<ajan>` alt ajanları) her ajanı kendi model katmanıyla çalıştır; küçük katmanlı işleri (@docs, @legal, @reporter) büyük modele verme.
+`@pm` olarak kurulu ekibi bağımsızlık durumuna göre paralel kulvarlarda koordine et. Kurulu ajanlar ve etkin modelleri `.olaf/agents.tsv` dosyasındadır (katman ya da kullanıcının seçtiği model adı): listede olmayan bir ajanın işini en yakın kurulu ajana ver ve kullanıcıya `olaf-init --add <ajan>` öner. Alt ajan başlatabiliyorsan (ör. Claude Code veya Gemini CLI `olaf-<ajan>` alt ajanları) her ajanı kendi modeliyle çalıştır; küçük katmanlı işleri (@docs, @legal, @reporter) büyük modele verme. Kullanıcı model değiştirmek isterse `olaf-init --models` öner.
 
 #### 1. Faz: Hazırlık, Sözleşme & Tasarım (Paralel Analiz)
 Birbirini bloklamayan tasarım ve analiz işleri eş zamanlı başlar:
