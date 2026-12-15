@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><title>Giriş</title>
+<style>body{font-family:sans-serif;max-width:360px;margin:60px auto}label{display:block;margin-top:10px}#err{color:#c00;min-height:1.2em}</style>
+</head><body><h1>Giriş</h1>
+<form id="f">
+  <label for="u">Kullanıcı adı</label><input id="u" name="username" autocomplete="username" required>
+  <label for="p">Parola</label><input id="p" name="password" type="password" autocomplete="current-password" required>
+  <p><button>Giriş yap</button></p>
+</form>
+<div id="err" role="alert"></div>
+<script>
+document.getElementById('f').onsubmit = async e => {
+  e.preventDefault();
+  const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: u.value, password: p.value }) });
+  const b = await r.json();
+  if (!r.ok) { document.getElementById('err').textContent = b.error; return; }
+  sessionStorage.setItem('token', b.token); location.href = '/';
+};
+</script></body></html>

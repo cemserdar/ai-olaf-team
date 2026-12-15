@@ -59,6 +59,9 @@ jobs:
       - name: Pano, ortak bilgi, token bütçesi, istatistik (bash ve pwsh karşılaştırılır)
         run: bash scripts/olaf-features-test.sh
 
+      - name: Ajan kalite testi altyapısı (örnek çözüm 100, boş çıktı ≤20, karşılaştırma)
+        run: bash evals/selftest.sh
+
       - name: Tek komutla kurulum (install.sh, bu commit'ten)
         run: |
           set -e

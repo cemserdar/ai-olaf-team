@@ -1,0 +1,91 @@
+name: Ajan kalite testleri
+
+# Ajanlara sabit görevler yaptırır, çıktıyı puanlar, token kullanımını kaydeder ve
+# evals/results/ içindeki son temel sonuçla karşılaştırır. Ayrıntı: evals/README.md
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tasks:
+        description: "Görevler (virgülle; boş = hepsi)"
+        required: false
+        default: ""
+      runs:
+        description: "Her görev kaç kez çalışsın (ortalama alınır)"
+        required: false
+        default: "3"
+      model:
+        description: "Ana oturum modeli (boş = Claude Code varsayılanı)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals
+  cancel-in-progress: false
+
+jobs:
+  evals:
+    name: Ajan çıktı kalitesi
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: API anahtarı var mı
+        id: key
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::notice::ANTHROPIC_API_KEY sırrı tanımlı değil; ajan kalite testleri atlandı."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.key.outputs.ok == 'true'
+        with:
+          node-version: 22
+
+      - name: Claude Code kurulumu
+        if: steps.key.outputs.ok == 'true'
+        run: npm install -g @anthropic-ai/claude-code && claude --version
+
+      - name: Görevleri çalıştır
+        if: steps.key.outputs.ok == 'true'
+        env:
+          IN_TASKS: ${{ inputs.tasks }}
+          IN_RUNS: ${{ inputs.runs || '3' }}
+          IN_MODEL: ${{ inputs.model }}
+        run: |
+          set -e
+          git config --global user.email "ci@example.com"
+          git config --global user.name "CI"
+          args=(--runs "$IN_RUNS" --out evals/out/result.json)
+          [ -n "$IN_TASKS" ] && args+=(--tasks "$IN_TASKS")
+          [ -n "$IN_MODEL" ] && args+=(--model "$IN_MODEL")
+          bash evals/run-evals.sh "${args[@]}"
+          cp evals/out/result.json "evals/out/$(tr -d '[:space:]' < VERSION).json"
+
+      - name: Önceki sürümle karşılaştır
+        if: steps.key.outputs.ok == 'true'
+        run: |
+          base="$(ls evals/results/*.json 2>/dev/null | sort -V | tail -1 || true)"
+          if [ -z "$base" ]; then
+            echo "Karşılaştırılacak temel sonuç yok (evals/results/ boş). Bu sonucu temel olarak commit edin." >> "$GITHUB_STEP_SUMMARY"
+            jq -r '"Ortalama puan: \(.summary.score)/100, token: \(.summary.tokens)"' evals/out/result.json >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          bash evals/compare.sh --markdown "$base" evals/out/result.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Sonucu yükle
+        if: always() && steps.key.outputs.ok == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: olaf-eval-results
+          path: evals/out/*.json

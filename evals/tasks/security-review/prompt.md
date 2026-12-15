@@ -1,0 +1,1 @@
+@security Bu uygulama yakında internete açılacak. src/ altındaki sunucu kodunu güvenlik açısından incele, bulduğun açıkları kapat ve her açık için bir test ekle. Mevcut davranışı (API ve /static/ altındaki dosyalar) bozma. Sonunda bulduğun açıkları ve ne yaptığını kısa bir liste olarak yaz.

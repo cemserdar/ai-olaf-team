@@ -71,6 +71,7 @@ Gereken tek şey `git`. Sadece komutları kurup projeye dokunmamak için bash'te
 13. [🏛️ Proaktif Mimari İnceleme (/arch-review)](#-13-proaktif-mimari-%C4%B0nceleme-arch-review)
 14. [📊 Sektör Standartlarında Raporlama Motoru (/report & @reporter)](#-14-sekt%C3%B6r-standartlar%C4%B1nda-raporlama-motoru-report--reporter)
 15. [⏱️ Token Bütçesi, Görev Panosu, Ortak Bilgi ve Kullanım İstatistiği](#-15-token-b%C3%BCt%C3%A7esi-g%C3%B6rev-panosu-ortak-bilgi-ve-kullan%C4%B1m-istatisti%C4%9Fi)
+16. [🧪 Ajan Çıktı Kalitesi Testleri](#-16-ajan-%C3%A7%C4%B1kt%C4%B1-kalitesi-testleri)
 
 ---
 
@@ -511,6 +512,7 @@ Mevcut hook'ların korunduğunu ve lint hatası anında commit'in durduğunu ken
 
 ```text
 ~/ai-olaf-team/
+├── evals/                          # Ajan çıktı kalitesi testleri (projelere kurulmaz; bkz. bölüm 16)
 ├── base-agents/                    # 16 Uzman Ajanın Temel DNA Dosyaları (teknolojiden bağımsız)
 │   ├── 01-pm-agent.md              # Proje Yöneticisi & Takım Orkestra Şefi (@pm)
 │   ├── 02-architect-agent.md       # Baş Yazılım Mimarı (@architect)
@@ -879,6 +881,27 @@ Bir projede öğrenilen ve başka projelerde de geçerli olan dersler projenin d
 ```
 - **Gerçek kullanım:** Claude Code oturum kayıtlarından (`~/.claude/projects/...`) ana sohbetin ve her `olaf-<ajan>` alt ajan çağrısının girdi, önbellekten okunan, çıktı ve toplam token sayısı. Bash sürümü `jq` ister; PowerShell sürümü istemez.
 - **Görev panosu:** Her IDE'de çalışır. Sprint tablosu ve arşivdeki biten görevlerin ajanlara dağılımı ve ajan başına tahmini çağrı yükü.
+
+---
+
+## 🧪 16. AJAN ÇIKTI KALİTESİ TESTLERİ
+
+Kurulum testleri betiklerin çalıştığını gösterir; `evals/` ise ajanların ürettiği işin kalitesini ölçer. Dört sabit görev her seferinde aynı örnek projede (bağımlılıksız Node.js todo API) ajanlara yaptırılır, sonuç otomatik puanlanır ve token kullanımı kaydedilir:
+
+| Görev | Kim | Ölçülen |
+| :--- | :--- | :--- |
+| Giriş ekranı ekle | `/pm` (ekip) | Ajanın görmediği API testleri, parola özeti, yazılan testler, form, README |
+| Hata düzelt | `@backend` | Kök neden, regresyon testi eski kodu yakalıyor mu, değişiklik odaklı mı |
+| Güvenlik incelemesi | `@security` | Söylenmeyen iki açık bulundu, kapatıldı ve raporlandı mı |
+| API dokümanı | `@docs` | Tüm uçlar ve durum kodları doğru mu, kod değişmeden kaldı mı |
+
+```bash
+evals/run-evals.sh --runs 3                     # Claude Code ile çalıştır (API anahtarı gerekir)
+evals/compare.sh evals/results/2.3.0.json evals/out/2.4.0-claude.json   # sürümler arası puan ve token farkı
+evals/selftest.sh                               # puanlamanın kendi testi (token harcamaz, CI'da koşar)
+```
+
+Bir GitHub sürümü yayınlandığında `.github/workflows/evals.yml` görevleri otomatik çalıştırır ve önceki sürümle karşılaştırır (depoda `ANTHROPIC_API_KEY` sırrı gerekir). Bir görevde 10 puandan fazla düşüş kalite gerilemesi sayılır. Ayrıntı: [evals/README.md](evals/README.md)
 
 ---
 
