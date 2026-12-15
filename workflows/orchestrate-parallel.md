@@ -58,7 +58,7 @@ Bu komut arka planda sırasıyla:
    - `package.json` ve `.csproj` gibi yapısal çakışmaları otomatik çözer.
    - Kod çakışması varsa `@architect`'i hakemliğe çağırır; çözülemezse `git reset --hard` ile geri alır.
 4. **Doğrulama Kapısı (Quality Gate):**
-   - Otomatik `dotnet build` / `npm test` koşturur.
+   - Projenin derleme/test komutunu (`.olaf/stack/devops.md`; örn. `npm test`, `pytest`, `go test ./...`, `dotnet test`) otomatik koşturur.
    - Hata varsa derhal geri alır (`rollback`), `main` asla bozulmaz.
 5. **Nihai Entegrasyon:**
    - Testler geçerse `main` dalına tekil ve temiz bir commit atar.

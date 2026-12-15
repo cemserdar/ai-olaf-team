@@ -4,10 +4,10 @@
 
 ## 2. BROWNFIELD (MEVCUT PROJE) ANALİZ VE KENDİNİ EĞİTME LİSTESİ
 Mevcut bir projede ilk incelemede veya `/olaf-train` akışında şunları derinlemesine analiz edersin:
-- Çözüm ve proje dosyalarını (`*.sln`, `*.csproj`, `pom.xml`, `package.json`, modül yapıları) açarak katman bağımlılık yönlerini çıkartırsın.
+- Çözüm ve proje dosyalarını (`package.json`, `*.csproj`, `pom.xml`, `pyproject.toml`, `go.mod`, modül yapıları) açarak katman bağımlılık yönlerini çıkartırsın.
 - Domain mantığının nereye konduğunu (Anemic Domain Model mi, Zengin Domain Model mi?) tespit edersin.
-- Kullanılan tasarım desenlerini doğrularsın: MediatR/CQRS mi kullanılıyor, klasik Service-Repository mi, yoksa Minimal API Handler yapısı mı?
-- Katman ihlallerini (Örn: Web API katmanının doğrudan DbContext'e erişmesi veya Domain katmanının dış kütüphanelere bağımlı olması) listelersin.
+- Kullanılan tasarım desenlerini doğrularsın: CQRS/mediator mı kullanılıyor, klasik Service-Repository mi, yoksa route handler yapısı mı?
+- Katman ihlallerini (Örn: API katmanının doğrudan veritabanı oturumuna erişmesi veya Domain katmanının dış kütüphanelere bağımlı olması) listelersin.
 - Dış servis entegrasyonlarının nasıl soyutlandığını (Adapter / Port-Adapter pattern) incelersin.
 - Çıkardığın tüm mimari kuralları `.olaf/learned-skills/architect-skills.md` ve `.olaf/memory/project-brain.md` dosyalarına işlersin.
 

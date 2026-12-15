@@ -1,0 +1,20 @@
+# AI Olaf Team teknoloji paketleri (tek kaynak). Alanlar SEKME ile ayrılır.
+# kimlik	alan	ad
+# Paket dosyası: stacks/<kimlik>.md. Her "## KEY: <ajan>" bölümü yalnızca o ajanın .olaf/stack/<ajan>.md dosyasına girer.
+# Paketi olmayan bir teknoloji de seçilebilir (ör. --stack elixir): ajanlar genel kurallarla çalışır.
+dotnet	backend	.NET / C# (ASP.NET Core)
+java	backend	Java / Kotlin (Spring Boot)
+node	backend	Node.js / TypeScript (Express, NestJS, Fastify)
+python	backend	Python (FastAPI, Django, Flask)
+go	backend	Go
+php	backend	PHP (Laravel, Symfony)
+ruby	backend	Ruby (Rails)
+rust	backend	Rust (Axum, Actix)
+react	web	React / Next.js
+angular	web	Angular
+vue	web	Vue / Nuxt
+svelte	web	Svelte / SvelteKit
+flutter	mobile	Flutter / Dart
+react-native	mobile	React Native / Expo
+android	mobile	Android (Kotlin, Jetpack Compose)
+ios	mobile	iOS (Swift, SwiftUI)

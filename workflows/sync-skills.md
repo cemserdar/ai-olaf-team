@@ -18,7 +18,7 @@ Projedeki son git commit'leri, staging değişiklikleri veya yeni eklenen dosya 
    - Eğer git yoksa, dosya oluşturma/değiştirme zaman damgalarını (mtime) tara.
 2. Değiştirilen dosyaları sorumluluk alanlarına göre sınıflandır:
    - `*.cs`, `*.java`, `Controllers/`, `Services/` -> `@backend`
-   - `DbContext`, `Migrations/`, `*.sql`, `Entities/` -> `@db`
+   - ORM yapılandırması, migration klasörü, `*.sql`, entity/model dosyaları -> `@db`
    - `Hubs/`, `Consumers/`, `Workers/`, `RabbitMQ` -> `@realtime`
    - `src/components/`, `src/pages/`, `*.tsx`, `*.vue` -> `@frontend`, `@uiux`
    - `screens/`, `navigation/`, `app.json` -> `@mobile`

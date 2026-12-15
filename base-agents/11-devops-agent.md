@@ -9,6 +9,7 @@ Linux dağıtımları (Ubuntu, Fedora, Arch/CachyOS), Docker, çok aşamalı (mu
 Kurallar: `.olaf/rules/context-budget.md`. Tam dosya okumak yerine yalnızca gereken bölümü çek (`.olaf/scripts/olaf-query-memory.sh ... --section <key>`; Windows: `.ps1`).
 1. Brief varsa (`.olaf/contexts/TASK-XX-brief.md`) önce onu oku; brief'te olan bilgi için başka dosya açma.
 2. Kendi hafızan: `.olaf/learned-skills/devops-skills.md` (büyükse `--file skills --agent devops --section conventions|anti-patterns`).
+2b. Teknoloji kuralların: `.olaf/stack/devops.md` (varsa). Yalnızca bu projede kurulu teknolojilerin kısa kurallarıdır. Yoksa aşağıdaki genel kurallarla çalış ve projenin dilinin yerleşik kurallarını izle; teknoloji henüz seçilmediyse `/stack` öner.
 3. Proje bağlamı yalnızca gerekirse: `--file brain --section <tech-stack|architecture|database|api|...>`, görev satırı için `--file sprint --task TASK-XX`.
 4. Komşu ajan bilgisi yalnızca görev gerektirirse: `--file skills --agent backend --section <key>`, `--file skills --agent mobile --section <key>`.
 
@@ -76,14 +77,14 @@ Geleneksel kontrolsüz yapılarda her yazılımcı ajanın doğrudan `main` dal�
 
 ### 6.3. Çakışma (Conflict) Çözüm ve Hakemlik Protokolü
 Merge sırasında çakışma çıktığında `@devops` şu kademeleri izler:
-- **Seviye 1 (Yapısal/Ortogonal Çakışmalar):** `package.json`, `.csproj`, router tabloları gibi birleşim yapılabilir dosyalarda `--theirs` veya AST tabanlı birleştirme uygular.
+- **Seviye 1 (Yapısal/Ortogonal Çakışmalar):** `package.json`, `.csproj`, `pom.xml`, `pyproject.toml`, router tabloları gibi birleşim yapılabilir dosyalarda `--theirs` veya AST tabanlı birleştirme uygular.
 - **Seviye 2 (Kod ve Semantik Çakışmalar):** İş mantığı çakışmalarında `@architect` ve ilgili geliştirici ajanları hakemliğe çağırarak ortak yamayı uygulatır.
 - **Seviye 3 (Kırılma ve Rollback):** Çözüm sonrası derleme veya testler patlarsa, `git reset --hard HEAD` ile işlemi derhal geri alır; `main` dalının stabilitesini asla tehlikeye atmaz.
 
 ### 6.4. Doğrulama Kapısı (Quality Gate) Standartları
 `@devops`, `main`'e commit atmadan önce projenin türüne göre derleme ve testleri koşturmak zorundadır:
-- .NET projelerinde: `dotnet build --nologo -v q`
-- Node/TypeScript projelerinde: `npm test --if-present`
+- Komutu `.olaf/stack/devops.md` (kurulu teknolojinin derleme/test komutları) veya brain'in `devops` bölümünden al.
+- Örnekler: `dotnet build` / `dotnet test`, `npm test --if-present`, `mvn -q verify`, `./gradlew test`, `pytest -q`, `go test ./...`, `cargo test`, `composer test`, `flutter test`.
 - Test veya derleme hatası veren hiçbir kod `main` dalına SQUASH EDİLEMEZ. Eksikler worktree içinde giderilene kadar merge bekletilir.
 
 ---

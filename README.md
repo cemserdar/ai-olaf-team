@@ -43,6 +43,8 @@ Gereken tek şey `git`. Sadece komutları kurup projeye dokunmamak için bash'te
 | `olaf-update --pull` | Merkezi repoyu çeker ve projeyi kayıtlı seçimlerle günceller | [Güncelleme](#4-ad%C4%B1m-halihaz%C4%B1rda-olaf-kullanan-projeleri-g%C3%BCncelleme-olaf-update) |
 | `olaf-update --add legal` / `--remove realtime` | Ajan ekler veya çıkarır (hafıza silinmez) | [Profiller](#-profiller-yaln%C4%B1zca-gereken-ajanlar%C4%B1-kurun) |
 | `olaf-status` | Sürüm, güncelleme var mı, profil, ajanların modelleri, elle değişen dosyalar | [Güncelleme](#4-ad%C4%B1m-halihaz%C4%B1rda-olaf-kullanan-projeleri-g%C3%BCncelleme-olaf-update) |
+| `olaf-init --stack python,vue` | Teknolojiyi elle seç (varsayılan: projeden otomatik bulur); ajanlara yalnızca bu teknolojilerin kuralları kurulur | [Teknoloji](#-teknoloji-her-dil-ve-frameworkle-%C3%A7al%C4%B1%C5%9F%C4%B1r) |
+| `/stack [proje tarifi]` | Yeni projede teknoloji ve mimari önerir, altında mimarinin avantajlarını yazar; onayla kurar | [Teknoloji](#-teknoloji-her-dil-ve-frameworkle-%C3%A7al%C4%B1%C5%9F%C4%B1r) |
 | `olaf-init --models` | Model seçici: önce orkestratör (@pm), sonra diğer ajanlar, istersen ajan ajan | [Model seçimi](#-model-se%C3%A7imi) |
 | `olaf-init --model orchestrator=opus,default=sonnet,docs=haiku` | Aynı seçim soru sormadan; katman (`small`/`medium`/`large`/`inherit`) ya da gerçek model adı | [Model seçimi](#-model-se%C3%A7imi) |
 | `.olaf/custom/<ajan>.md` | Ajana kalıcı ek talimat; güncellemede hiç dokunulmaz | [Güncelleme](#4-ad%C4%B1m-halihaz%C4%B1rda-olaf-kullanan-projeleri-g%C3%BCncelleme-olaf-update) |
@@ -107,18 +109,18 @@ Geleneksel AI prompt sistemlerinin en büyük sorunu şudur: Her projede aynı g
 | **01** | `@pm` | Proje Yöneticisi & Orkestra Şefi | İşi atomik görevlere böler, sprint tahtasını yönetir, ajanları koordine eder. |
 | **02** | `@architect` | Baş Yazılım Mimarı | Clean Architecture, Vertical Slice, DDD, CQRS, katman sınırları ve desenler. |
 | **03** | `@ba` | İş Analisti & Product Owner | İş kuralları, kullanıcı hikayeleri, kabul kriterleri (Gherkin) ve uç durumlar. |
-| **04** | `@backend` | Kıdemli Backend Uzmanı | .NET 8+, ASP.NET Core Web API, EF Core, Java Spring Boot, SOLID, async/await. |
-| **05** | `@db` | Veritabanı ve ORM Uzmanı | PostgreSQL, MSSQL, Migration yönetimi, Fluent API, indeksleme ve N+1 çözümleri. |
-| **06** | `@realtime` | Gerçek Zamanlı Sistemler Uzmanı | SignalR Hub mimarisi, RabbitMQ (MassTransit), Worker servisleri, Redis Pub/Sub. |
-| **07** | `@frontend` | Kıdemli Web Frontend Uzmanı | React, Angular, TypeScript, Tailwind CSS, Zustand, Redux, API interceptor. |
-| **08** | `@mobile` | Cross-Platform Mobil Uzmanı | React Native, Expo, Expo Router, offline-first, yerel donanım ve derleme. |
+| **04** | `@backend` | Kıdemli Backend Uzmanı | Seçilen dil ve framework (Node, Python, Java, .NET, Go, PHP, Ruby, Rust...), API tasarımı, SOLID. |
+| **05** | `@db` | Veritabanı ve ORM Uzmanı | PostgreSQL, MySQL, SQL Server, MongoDB; projenin ORM'i, migration, indeksleme ve N+1 çözümleri. |
+| **06** | `@realtime` | Gerçek Zamanlı Sistemler Uzmanı | WebSocket/SSE kanalları, kuyruklar (RabbitMQ, Kafka, Redis), worker ve zamanlanmış işler. |
+| **07** | `@frontend` | Kıdemli Web Frontend Uzmanı | React, Angular, Vue, Svelte; TypeScript, durum yönetimi, erişilebilir ve hızlı arayüz. |
+| **08** | `@mobile` | Cross-Platform Mobil Uzmanı | Flutter, React Native/Expo, yerel Android ve iOS; offline-first, derleme ve dağıtım. |
 | **09** | `@uiux` | UI/UX Tasarım ve Ergonomi | Minimalist tasarım, HSL renk paletleri, dark mode, skeleton screens, WCAG. |
 | **10** | `@security` | Siber Güvenlik & AppSec Uzmanı | OWASP Top 10, JWT, RBAC, SQLi, XSS, CORS, rate limiting ve gizli anahtar denetimi. |
 | **11** | `@devops` | DevOps, Linux ve CI/CD | Linux, multi-stage Dockerfile, Docker Compose, GitHub Actions, Nginx. |
-| **12** | `@qa` | Kalite Güvence ve Test Uzmanı | Birim (xUnit, Jest), entegrasyon (WebApplicationFactory), mocklama ve edge-case. |
+| **12** | `@qa` | Kalite Güvence ve Test Uzmanı | Projenin test aracıyla birim, entegrasyon (Testcontainers) ve E2E testleri, edge-case. |
 | **13** | `@refactor` | Clean Code ve Performans | Kod kokuları, DRY/KISS/YAGNI, bellek sızıntıları, Guard Clauses, CPU optimizasyonu. |
 | **14** | `@docs` | Teknik Yazar & Dokümantasyon | README, Swagger/OpenAPI, Mermaid.js akış diyagramları, ADR kayıtları, Changelog. |
-| **15** | `@legal` | Bilişim Hukuku ve Lisans | KVKK/GDPR kişisel veri gizliliği, veri anonimleştirme, NuGet/NPM lisans denetimi. |
+| **15** | `@legal` | Bilişim Hukuku ve Lisans | KVKK/GDPR kişisel veri gizliliği, veri anonimleştirme, bağımlılık lisans denetimi. |
 | **16** | `@reporter` | Kıdemli Teknik Raporlama Uzmanı | ISO/IEC 25010, IEEE 829, DORA ve OWASP uyumlu operasyonel & yönetsel denetim raporları. |
 
 ---
@@ -227,6 +229,7 @@ proje/
     ├── workflows/       # /pm, /olaf-train, /report ... iş akışları
     ├── templates/  contexts/  outputs/  scripts/
     ├── agents.tsv       # Kurulu ajanlar ve etkin modelleri
+    ├── stack/           # Ajan başına teknoloji kuralları (ör. stack/backend.md); yalnızca projedeki teknolojiler
     ├── custom/          # Kalıcı ajan ekleriniz + güncelleme yedekleri (güncellemede korunur)
     ├── config           # IDE köprüleri, profil, ajanlar, model.<ajan> ayarları (olaf-update aynısını kullanır)
     ├── version          # Kurulu Olaf sürümü
@@ -277,6 +280,42 @@ olaf-update --remove realtime          # ajan çıkar (öğrenilmiş hafızası 
 ```
 
 Mevcut bir projeye `olaf-init` çalıştırdığınızda betik tespit ettiği teknolojiye göre bir profil önerir. Profiller `core/profiles.conf` dosyasında tanımlıdır.
+
+### 🧩 Teknoloji: Her Dil ve Framework'le Çalışır
+
+Ajanların ana dosyaları (DNA) hiçbir teknolojiye bağlı değildir: SOLID, N+1, test disiplini, güvenlik gibi her dilde geçerli kurallar içerir. Dile ve framework'e özel kurallar `stacks/` altındaki küçük paketlerdedir ve projeye **yalnızca kullanılan teknolojinin, yalnızca ilgili ajana ait bölümü** kopyalanır. Örneğin Python + Vue projesinde `@backend` yalnızca Python kurallarını, `@frontend` yalnızca Vue kurallarını okur; .NET veya React satırları hiç yüklenmez (tek paketli bir ajan dosyası 1 KB'nin altındadır).
+
+| Alan | Paketler (`--stack` kimliği) |
+| :--- | :--- |
+| Backend | `dotnet`, `java` (Spring), `node` (Express/NestJS/Fastify), `python` (FastAPI/Django/Flask), `go`, `php` (Laravel/Symfony), `ruby` (Rails), `rust` |
+| Web | `react` (Next.js), `angular`, `vue` (Nuxt), `svelte` (SvelteKit) |
+| Mobil | `flutter`, `react-native` (Expo), `android` (Kotlin/Compose), `ios` (Swift/SwiftUI) |
+
+```bash
+olaf-init                         # teknolojiyi projeden otomatik bulur (package.json, pom.xml, go.mod, pubspec.yaml...; alt klasörler dahil)
+olaf-init --stack python,vue      # kendin seç (Django, Next.js, Spring, Laravel gibi adlar da kabul edilir)
+olaf-init --stack elixir          # paketi olmayan teknoloji de olur: ajanlar genel kurallarla çalışır
+olaf-init --stack auto            # yeniden otomatik tespite dön
+olaf-status                       # kurulu teknolojileri gösterir
+```
+
+**Yeni projede öneri (`/stack`):** Boş bir projede sohbete `/stack` ve projeyi bir cümleyle yazın (ya da doğrudan `/pm` ile başlayın, teknoloji seçilmemişse `/pm` önce bu adımı çalıştırır). `@architect` şunları yazar: önerilen teknolojiler tablosu, önerilen mimari ve **altında o mimarinin kısa avantaj listesi**, bir alternatif. Onaylarsanız paketler kurulur; başka bir teknoloji isterseniz adını yazmanız yeterli, ekip onunla çalışır. Öneri kuralları `core/rules/stack-advisor.md` dosyasındadır.
+
+```text
+## Önerilen teknolojiler
+| Katman      | Teknoloji                     | Neden                                  |
+| Backend     | Node.js (Fastify, TypeScript) | Ön yüzle tek dil, hızlı geliştirme     |
+| Veritabanı  | PostgreSQL (Prisma)           | İlişkisel veri, güçlü migration aracı  |
+| Web arayüz  | React (Next.js)               | SEO ve hızlı ilk yükleme               |
+
+## Önerilen mimari: Modüler monolit
+Avantajları:
+- Tek dağıtım, kolay hata ayıklama
+- Modül sınırları sayesinde ileride servise bölünebilir
+- Düşük altyapı maliyeti
+
+Onaylarsan kurulum: olaf-init --stack node,react
+```
 
 ### 🧠 Model Seçimi
 
@@ -364,10 +403,17 @@ olaf-init
 - Betik kod olmadığını anlar ve projeyi **GREENFIELD** olarak işaretler.
 - Kurulu ajanların temel şablonları hazırlanır, bayrak dosyası konmaz.
 
-### 2. Adım: IDE'de @pm ile Projeyi Tarif Edin
+### 2. Adım: Teknolojiyi Seçin veya Önerisini Alın
+Teknolojiyi siz belirleyebilir ya da ekipten öneri isteyebilirsiniz:
+```text
+/stack Küçük işletmeler için çok kiracılı (multi-tenant) bir fatura takip sistemi; web ve mobil olacak.
+```
+`@architect` önerilen teknolojileri, önerilen mimariyi ve altında mimarinin avantajlarını yazar. Onaylayınca yalnızca seçilen teknolojilerin kuralları kurulur. Teknolojiyi kendiniz seçmek isterseniz bu adımı atlayıp 3. adımda yazmanız yeterli (örn. "Go ve Vue ile").
+
+### 3. Adım: IDE'de @pm ile Projeyi Tarif Edin
 Antigravity veya VS Code sohbetinde şunu yazın:
 ```text
-/pm .NET 8 Web API ve React TypeScript kullanarak çok kiracılı (multi-tenant) bir fatura takip sistemi kurmak istiyorum. Mimariyi Clean Architecture olarak planla.
+/pm Çok kiracılı (multi-tenant) bir fatura takip sistemi kurmak istiyorum. İlk sürümde fatura oluşturma, listeleme ve PDF çıktısı olsun.
 ```
 **Orkestrasyon ve Paralel İcra Nasıl İşler?**
 1. `@pm` görevi alır ve `.olaf/memory/active-sprint.md` tahtasına iş paketlerini yazar.
@@ -387,6 +433,7 @@ Antigravity IDE ve VS Code içinde doğrudan kullanabileceğiniz hazır slash ko
 | Komut | Açıklama | Hangi Ajanlar Devreye Girer? |
 | :--- | :--- | :--- |
 | **`/olaf-train`** | Projeyi derinlemesine tarar, mimari beyni (`project-brain.md`) doldurur ve kurulu ajanları eğitir. | Kurulu Ajanlar (en fazla 16) |
+| **`/stack [proje]`** | Yeni projede teknoloji ve mimari önerir (altında avantajları), onayla teknoloji paketlerini kurar; mevcut projede kurulu teknolojileri gösterir. | `@architect` |
 | **`/pm [görev]`** | Verilen görevi analiz eder, parçalara böler ve doğru sırayla uzman ajanları çalıştırır. | `@pm` (ve atanan alt ajanlar) |
 | **`/sync-skills`** | Git diff ve dosya değişikliklerini tarayarak ajanların hafıza dosyalarını günceller. | Değişiklikten etkilenen tüm ajanlar |
 | **`/review-all`** | Projeyi Mimari, Güvenlik, Performans, Test ve Hukuk açısından denetler, birleşik rapor sunar. | `@architect`, `@security`, `@refactor`, `@qa`, `@legal` |
@@ -402,15 +449,15 @@ Antigravity IDE ve VS Code içinde doğrudan kullanabileceğiniz hazır slash ko
 
 - **Backend Uzmanına:**
   ```text
-  @backend Kullanıcı şifre sıfırlama işlemi için bir endpoint ve servis yaz. Projedeki Result pattern'a ve EF Core kurallarına tam uy.
+  @backend Kullanıcı şifre sıfırlama işlemi için bir endpoint ve servis yaz. Projedeki hata modeline ve ORM kurallarına tam uy.
   ```
 - **Veritabanı Uzmanına:**
   ```text
-  @db Orders tablosuna TenantId ve Status indeksleri ekleyen yeni bir EF Core migration hazırla.
+  @db Orders tablosuna TenantId ve Status indeksleri ekleyen yeni bir migration hazırla (projenin migration aracıyla).
   ```
 - **Gerçek Zamanlı Uzmanına:**
   ```text
-  @realtime Canlı borsa fiyat akışını frontend'e basacak bir SignalR Hub ve RabbitMQ consumer kurgula.
+  @realtime Canlı borsa fiyat akışını frontend'e basacak bir canlı kanal (WebSocket/SSE) ve kuyruk tüketicisi kurgula.
   ```
 - **Mobil Uzmanına:**
   ```text
@@ -464,7 +511,7 @@ Mevcut hook'ların korunduğunu ve lint hatası anında commit'in durduğunu ken
 
 ```text
 ~/ai-olaf-team/
-├── base-agents/                    # 15 Uzman Ajanın Temel DNA / Karakter Dosyaları
+├── base-agents/                    # 16 Uzman Ajanın Temel DNA Dosyaları (teknolojiden bağımsız)
 │   ├── 01-pm-agent.md              # Proje Yöneticisi & Takım Orkestra Şefi (@pm)
 │   ├── 02-architect-agent.md       # Baş Yazılım Mimarı (@architect)
 │   ├── 03-ba-agent.md              # İş Analisti & Product Owner (@ba)
@@ -486,10 +533,13 @@ Mevcut hook'ların korunduğunu ve lint hatası anında commit'in durduğunu ken
 │   ├── OLAF.md                     # Ana orkestrasyon protokolü (projede .olaf/OLAF.md olur)
 │   ├── agents.tsv                  # Ajan kataloğu: etiket, rol, kısa açıklama, model katmanı (tek kaynak)
 │   ├── models.conf                 # Model katmanlarının araç karşılıkları (Claude: haiku/sonnet/opus, Gemini: flash-lite/flash/pro)
-│   └── profiles.conf               # Kurulum profilleri (full, web, mobile, backend, minimal)
+│   ├── profiles.conf               # Kurulum profilleri (full, web, mobile, backend, minimal)
+│   └── rules/stack-advisor.md      # /stack için teknoloji ve mimari öneri tablosu
+├── stacks/                         # Teknoloji paketleri: stacks.tsv + dotnet.md, node.md, python.md, react.md, flutter.md ...
 ├── workflows/                      # Antigravity & VS Code Slash (/komut) İş Akışları
 │   ├── olaf-train.md               # /olaf-train : Projeyi baştan aşağı tarar ve eğitir
 │   ├── pm.md                       # /pm : PM ajanını başlatır ve koordine eder
+│   ├── stack.md                    # /stack : Teknoloji ve mimari önerisi, paket kurulumu
 │   ├── sync-skills.md              # /sync-skills : Son kod değişikliklerini hafızaya işler
 │   ├── review-all.md               # /review-all : Çoklu ajan denetim raporu sunar
 │   ├── orchestrate-parallel.md     # /orchestrate-parallel : 16 ajanlı paralel Git Worktree orkestrasyonu

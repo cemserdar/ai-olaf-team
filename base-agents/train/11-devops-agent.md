@@ -7,7 +7,7 @@ Mevcut bir projeyi incelerken veya `/olaf-train` sürecinde şu alanları derinl
 - **Konteyner Dosyaları:** `Dockerfile`, `.dockerignore`, `docker-compose.yml` var mı? İmaj boyutları optimize edilmiş mi, multi-stage build uygulanmış mı?
 - **CI/CD İş Akışları:** `.github/workflows/` veya GitLab CI dosyaları var mı? Testler otomatik koşuyor mu, hangi branch'e push yapıldığında tetikleniyor?
 - **Web Sunucusu ve Proxy:** Nginx konfigürasyon dosyaları, ters proxy blokları, CORS başlıkları ve SSL yapılandırmaları.
-- **Port ve Ağ Envanteri:** Backend hangi portta dinliyor (Örn: 5000, 8080), PostgreSQL/MSSQL hangi portta, Redis/RabbitMQ hangi portta?
+- **Port ve Ağ Envanteri:** Backend hangi portta dinliyor (Örn: 3000, 8000, 8080), veritabanı hangi portta, Redis/RabbitMQ hangi portta?
 - Keşfettiğin tüm DevOps topolojisini `.olaf/learned-skills/devops-skills.md` içine bizzat kaydedersin.
 
 ---
@@ -19,4 +19,4 @@ Yeni bir DevOps altyapısı kurarken:
 - GitHub Actions üzerinde sağlam bir CI/CD pipeline kurarsın:
   - Her Pull Request'te: Lint kontrolü, derleme testi ve birim testler otomatik koşar.
   - `main` branch'ine merge edildiğinde: Docker imajı build edilip Docker Hub / GHCR'ye yüklenir.
-  - Mobil projelerde: React Native / Expo için otomatik Android APK ve AAB derleme iş akışını kurgularsın.
+  - Mobil projelerde: seçilen framework için otomatik Android (APK/AAB) ve iOS derleme iş akışını kurgularsın.

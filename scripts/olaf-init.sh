@@ -19,6 +19,7 @@ ADD_ARG=""
 REMOVE_ARG=""
 MODEL_ARG=""
 MODELS_INTERACTIVE=false
+STACK_ARG=""
 print_help() {
     echo "Kullanım: olaf-init [--ide <liste>] [--profile <ad> | --agents <liste>] [--add <liste>] [--remove <liste>]"
     echo ""
@@ -44,6 +45,14 @@ print_help() {
     echo "                         orchestrator (= pm): /pm ve @pm; default: diğer tüm ajanlar; <ajan>: yalnızca o ajan"
     echo "                         Değer: small | medium | large | inherit | gerçek model adı (ör. claude-opus-5-5, gemini-3-pro-preview)"
     echo "                         Boş değer ayarı siler (ör. --model default=)"
+    echo ""
+    echo "Teknoloji (.olaf/config içine kaydedilir):"
+    echo "--stack auto             Projedeki teknolojileri otomatik bul (varsayılan; her güncellemede yeniden bakar)"
+    echo "--stack python,vue       Teknolojileri kendin seç; yalnızca bu paketlerin kuralları kurulur"
+    echo "--stack none             Teknoloji paketi kurma (ajanlar genel kurallarla çalışır)"
+    echo "                         Paketler: dotnet java node python go php ruby rust react angular vue svelte"
+    echo "                                   flutter react-native android ios (listede olmayan ad da yazılabilir)"
+    echo "                         Yeni projede öneri için sohbette: /stack"
 }
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -60,6 +69,8 @@ while [ $# -gt 0 ]; do
         --model) MODEL_ARG="${MODEL_ARG:+$MODEL_ARG,}${2:-}"; shift 2 ;;
         --model=*) MODEL_ARG="${MODEL_ARG:+$MODEL_ARG,}${1#--model=}"; shift ;;
         --models) MODELS_INTERACTIVE=true; shift ;;
+        --stack) STACK_ARG="${2:-}"; shift 2 ;;
+        --stack=*) STACK_ARG="${1#--stack=}"; shift ;;
         -h|--help) print_help; exit 0 ;;
         *) echo "Bilinmeyen argüman: $1 (yardım için --help)"; exit 1 ;;
     esac
@@ -632,6 +643,167 @@ else
     echo -e "${COLOR_GREEN}✓ Proje Beyni (project-brain.md) mevcut, mimari hafıza korundu.${COLOR_RESET}"
 fi
 
+# 6b. TEKNOLOJİ PAKETLERİ (stacks/): tespit veya --stack ile seçim
+# Kimlikler stacks/stacks.tsv içindedir. Her paketin yalnızca ajanlara ait bölümleri
+# .olaf/stack/<ajan>.md dosyalarına yazılır; ajan yalnızca kendi dosyasını okur (az token).
+STACKS_DIR="$OLAF_CENTRAL_DIR/stacks"
+STK_IDS=(); STK_NAMES=()
+if [ -f "$STACKS_DIR/stacks.tsv" ]; then
+    while IFS=$'\t' read -r sid sarea sname || [ -n "$sid" ]; do
+        case "$sid" in ''|'#'*) continue ;; esac
+        STK_IDS+=("$sid"); STK_NAMES+=("$sname")
+    done < "$STACKS_DIR/stacks.tsv"
+fi
+stack_name() {
+    local i
+    for i in "${!STK_IDS[@]}"; do
+        [ "${STK_IDS[$i]}" = "$1" ] && { echo "${STK_NAMES[$i]}"; return 0; }
+    done
+    return 1
+}
+# Yaygın adları paket kimliğine çevirir (ör. spring → java, nextjs → react)
+stack_alias() {
+    case "$1" in
+        .net|net|csharp|c#|aspnet|asp.net|aspnetcore) echo dotnet ;;
+        spring|springboot|spring-boot|jvm) echo java ;;
+        nodejs|node.js|express|nestjs|nest|fastify) echo node ;;
+        django|fastapi|flask|py) echo python ;;
+        golang) echo go ;;
+        laravel|symfony) echo php ;;
+        rails|ror) echo ruby ;;
+        next|nextjs|next.js) echo react ;;
+        nuxt|nuxtjs|vuejs|vue.js) echo vue ;;
+        sveltekit) echo svelte ;;
+        rn|expo|reactnative|react_native) echo react-native ;;
+        compose|jetpack-compose) echo android ;;
+        swift|swiftui) echo ios ;;
+        dart) echo flutter ;;
+        *) echo "$1" ;;
+    esac
+}
+# Projenin kök ve 3 alt klasör derinliğindeki manifest dosyalarından teknolojileri bulur
+detect_stacks() {
+    local files has=" " f
+    files="$(find . -maxdepth 4 \( -name node_modules -o -name .git -o -name .olaf -o -name vendor -o -name dist -o -name build \
+        -o -name bin -o -name obj -o -name Pods -o -name .venv -o -name venv -o -name .dart_tool -o -name .gradle -o -name target \) -prune \
+        -o -type f \( -name '*.csproj' -o -name '*.fsproj' -o -name '*.sln' -o -name pom.xml -o -name 'build.gradle' -o -name 'build.gradle.kts' \
+        -o -name package.json -o -name pyproject.toml -o -name 'requirements*.txt' -o -name Pipfile -o -name setup.py -o -name manage.py \
+        -o -name go.mod -o -name Cargo.toml -o -name composer.json -o -name Gemfile -o -name pubspec.yaml -o -name project.pbxproj -o -name Package.swift \) -print 2>/dev/null)"
+    [ -n "$files" ] || return 0
+    add() { case "$has" in *" $1 "*) ;; *) has="$has$1 " ;; esac; }
+    while IFS= read -r f; do
+        case "$f" in
+            *.csproj|*.fsproj|*.sln) add dotnet ;;
+            */pom.xml) add java ;;
+            */build.gradle|*/build.gradle.kts)
+                if grep -qE 'springframework|io\.ktor|quarkus|micronaut' "$f" 2>/dev/null; then add java; fi
+                if grep -q 'com.android' "$f" 2>/dev/null; then add android-gradle; fi ;;
+            */package.json)
+                local front=no
+                if grep -qE '"(react-native|expo)"' "$f"; then add react-native; front=yes
+                elif grep -q '"react"' "$f"; then add react; front=yes; fi
+                if grep -q '"@angular/core"' "$f"; then add angular; front=yes; fi
+                if grep -qE '"(vue|nuxt)"' "$f"; then add vue; front=yes; fi
+                if grep -qE '"(svelte|@sveltejs/kit)"' "$f"; then add svelte; front=yes; fi
+                if grep -qE '"(express|fastify|@nestjs/core|koa|hono|@hapi/hapi|next|nuxt|@sveltejs/kit)"' "$f" || [ "$front" = no ]; then add node; fi ;;
+            */pyproject.toml|*/requirements*.txt|*/Pipfile|*/setup.py|*/manage.py) add python ;;
+            */go.mod) add go ;;
+            */Cargo.toml) add rust ;;
+            */composer.json) add php ;;
+            */Gemfile) add ruby ;;
+            */pubspec.yaml) if grep -q 'flutter' "$f" 2>/dev/null; then add flutter; fi ;;
+            */project.pbxproj|*/Package.swift) add ios-xcode ;;
+        esac
+    done <<< "$files"
+    # Flutter ve React Native kendi android/ios klasörlerini taşır: yerel sayılmaz
+    case "$has" in
+        *" flutter "*|*" react-native "*) ;;
+        *) case "$has" in *" android-gradle "*) add android ;; esac
+           case "$has" in *" ios-xcode "*) add ios ;; esac ;;
+    esac
+    local id out=""
+    for id in "${STK_IDS[@]}"; do
+        case "$has" in *" $id "*) out="${out:+$out,}$id" ;; esac
+    done
+    echo "$out"
+}
+# Virgüllü listeyi temizler: küçük harf, takma adlar, tekrarlar; bilinenler katalog sırasıyla, bilinmeyenler sonda
+normalize_stacks() {
+    local raw item known="" unknown="" id
+    raw="$(echo "$1" | tr '[:upper:]' '[:lower:]' | tr -d ' ')"
+    local OLD_IFS="$IFS"; IFS=','
+    for item in $raw; do
+        IFS="$OLD_IFS"
+        [ -n "$item" ] || continue
+        case "$item" in
+            *[!a-z0-9.+#_-]*) echo -e "${COLOR_YELLOW}⚠️  Geçersiz teknoloji adı yok sayıldı: $item${COLOR_RESET}" >&2; continue ;;
+        esac
+        item="$(stack_alias "$item")"
+        if stack_name "$item" >/dev/null; then
+            in_list "$item" "$known" || known="${known:+$known,}$item"
+        else
+            in_list "$item" "$unknown" || unknown="${unknown:+$unknown,}$item"
+        fi
+    done
+    IFS="$OLD_IFS"
+    local out=""
+    for id in "${STK_IDS[@]}"; do
+        in_list "$id" "$known" && out="${out:+$out,}$id"
+    done
+    [ -n "$unknown" ] && out="${out:+$out,}$unknown"
+    echo "$out"
+}
+
+DETECTED_IDS="$(detect_stacks)"
+STACK_MODE="$(config_get stack.mode)"
+case "$STACK_ARG" in
+    '') [ "$STACK_MODE" = manual ] || STACK_MODE=auto ;;
+    auto) STACK_MODE=auto ;;
+    none) STACK_MODE=manual ;;
+    *) STACK_MODE=manual ;;
+esac
+if [ "$STACK_MODE" = auto ]; then
+    STACK_CSV="$DETECTED_IDS"
+elif [ "$STACK_ARG" = none ]; then
+    STACK_CSV=""
+elif [ -n "$STACK_ARG" ]; then
+    STACK_CSV="$(normalize_stacks "$STACK_ARG")"
+else
+    STACK_CSV="$(config_get stack)"
+fi
+config_set stack "$STACK_CSV"
+config_set stack.mode "$STACK_MODE"
+
+# .olaf/stack/<ajan>.md: seçilen paketlerden yalnızca o ajanın bölümleri
+rm -rf -- "${OLAF_DIR:?}/stack"
+STACK_FILES=()
+STACK_NO_PACK=""
+if [ -n "$STACK_CSV" ]; then
+    for sid in $(echo "$STACK_CSV" | tr ',' ' '); do
+        [ -f "$STACKS_DIR/$sid.md" ] || STACK_NO_PACK="${STACK_NO_PACK:+$STACK_NO_PACK, }$sid"
+    done
+    for key in "${SELECTED_AGENTS[@]}"; do
+        body=""
+        for sid in $(echo "$STACK_CSV" | tr ',' ' '); do
+            [ -f "$STACKS_DIR/$sid.md" ] || continue
+            sec="$(awk -v k="## KEY: $key" '
+                $0==k {on=1; next}
+                on && /^#/ {exit}
+                on {lines[++n]=$0}
+                END {while (n>0 && lines[n] ~ /^[[:space:]]*$/) n--; s=1; while (s<=n && lines[s] ~ /^[[:space:]]*$/) s++; for (i=s;i<=n;i++) print lines[i]}' "$STACKS_DIR/$sid.md")"
+            [ -n "$sec" ] || continue
+            body="$body"$'\n'"## $(stack_name "$sid")"$'\n'"$sec"$'\n'
+        done
+        [ -n "$body" ] || continue
+        mkdir -p "$OLAF_DIR/stack"
+        printf '# @%s teknoloji kuralları (olaf-init üretir; kalıcı ekler için .olaf/custom/%s.md)\n%s' "$key" "$key" "$body" > "$OLAF_DIR/stack/$key.md"
+        STACK_FILES+=("stack/$key.md")
+    done
+fi
+[ -f "$STACKS_DIR/stacks.tsv" ] && cp -f "$STACKS_DIR/stacks.tsv" "$OLAF_DIR/stacks.tsv"
+STACK_LABEL="${STACK_CSV//,/, }"
+[ -n "$STACK_LABEL" ] || STACK_LABEL="henüz seçilmedi"
+
 # 7. ÇEKİRDEK KURALLAR, İŞ AKIŞLARI VE BETİKLER (.olaf/ İÇİNE)
 echo -e "\n${COLOR_BLUE}📦 Kurallar, iş akışları ve betikler .olaf/ klasörüne kopyalanıyor...${COLOR_RESET}"
 
@@ -647,7 +819,7 @@ if [ -f "$OLAF_CENTRAL_DIR/core/OLAF.md" ]; then
         if [ "$line" = "{{AGENT_LIST}}" ]; then
             printf '%s\n' "$AGENT_LINE"
         else
-            printf '%s\n' "$line"
+            printf '%s\n' "${line//\{\{STACK\}\}/$STACK_LABEL}"
         fi
     done < "$OLAF_CENTRAL_DIR/core/OLAF.md" > "$OLAF_DIR/OLAF.md"
 fi
@@ -856,7 +1028,7 @@ $OLAF_MARK_BEGIN
 Sen AI Olaf Team'in @$key ajanısın (${CAT_ROLES[$i]}). İşe başlamadan önce sırayla oku ve uy:
 1. \`.olaf/base-agents/${CAT_NUMS[$i]}-$key-agent.md\` (rolün, kuralların, çıktı biçimin)
 2. \`.olaf/learned-skills/$key-skills.md\` (bu projeye özel hafızan; büyükse yalnızca gereken bölümü oku)
-3. \`.olaf/custom/$key.md\` (varsa; kullanıcının kalıcı ekleri)
+3. \`.olaf/stack/$key.md\` ve \`.olaf/custom/$key.md\` (varsa; projenin teknoloji kuralları ve kullanıcının kalıcı ekleri)
 4. Sana verilen görev brief'i (\`.olaf/contexts/TASK-XX-brief.md\`)
 Genel protokol \`.olaf/OLAF.md\` dosyasındadır. Ana sohbetin geçmişini görmezsin; eksik bilgiyi bu dosyalardan al.
 $OLAF_MARK_END
@@ -1225,6 +1397,8 @@ manifest_rels() {
     local f i k n
     echo "OLAF.md"
     echo "agents.tsv"
+    if [ -f "$OLAF_DIR/stacks.tsv" ]; then echo "stacks.tsv"; fi
+    for f in "${STACK_FILES[@]}"; do echo "$f"; done
     for f in "$OLAF_CENTRAL_DIR/core/rules/"*.md; do if [ -f "$f" ]; then echo "rules/$(basename "$f")"; fi; done
     for f in "$OLAF_CENTRAL_DIR/workflows/"*.md; do if [ -f "$f" ]; then echo "workflows/$(basename "$f")"; fi; done
     for f in "$OLAF_CENTRAL_DIR/templates/"*.md; do if [ -f "$f" ]; then echo "templates/$(basename "$f")"; fi; done
@@ -1295,6 +1469,12 @@ for p in "${MANAGED_PATHS[@]}"; do
 done
 echo -e "🌉 Kök Köprüler    : ${COLOR_CYAN}${BRIDGE_SUMMARY:-yok}${COLOR_RESET} (--ide $IDE_ARG)"
 MODEL_OTHERS="$(config_get model.default)"
+if [ -n "$STACK_CSV" ]; then
+    echo -e "🧩 Teknoloji       : ${COLOR_CYAN}$STACK_LABEL${COLOR_RESET} ($STACK_MODE; değiştirmek için: olaf-init --stack <liste>)"
+    [ -z "$STACK_NO_PACK" ] || echo -e "   ${COLOR_YELLOW}Paketi olmayan teknoloji: $STACK_NO_PACK (ajanlar genel kurallarla çalışır)${COLOR_RESET}"
+else
+    echo -e "🧩 Teknoloji       : ${COLOR_YELLOW}henüz seçilmedi${COLOR_RESET} (sohbette /stack ile öneri al veya: olaf-init --stack <liste>)"
+fi
 echo -e "🧠 Modeller        : ${COLOR_CYAN}orkestratör=$(agent_tier pm), diğerleri=${MODEL_OTHERS:-ajana göre (önerilen)}${COLOR_RESET} (değiştirmek için: olaf-init --models)"
 echo -e "🛡️  Git İzolasyonu  : ${COLOR_GREEN}Tam Korumalı (.olaf/.gitignore + .git/info/exclude; projenin .gitignore dosyasına dokunulmadı)${COLOR_RESET}"
 
@@ -1310,6 +1490,9 @@ if [ "$IS_BROWNFIELD" = true ]; then
 else
     echo -e "\n${COLOR_GREEN}${COLOR_BOLD}👉 SIRADAKİ ADIM:${COLOR_RESET}"
     echo -e "Sıfırdan proje geliştirme hazır! Antigravity veya VS Code sohbetinde:"
+    if [ -z "$STACK_CSV" ]; then
+        echo -e "   ${COLOR_CYAN}${COLOR_BOLD}/stack [projeyi bir cümleyle anlatın]${COLOR_RESET}  (teknoloji ve mimari önerisi; istediğiniz teknolojiyi de yazabilirsiniz)"
+    fi
     echo -e "   ${COLOR_CYAN}${COLOR_BOLD}/pm [yapmak istediğiniz proje veya özellik]${COLOR_RESET}"
     echo -e "yazarak ekibi hemen yönetmeye başlayabilirsiniz."
 fi

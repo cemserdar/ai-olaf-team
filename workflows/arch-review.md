@@ -43,7 +43,7 @@ Bu iş akışı şu durumlarda çalışır:
 | **Yapılandırma** | `*.sln`, `*.csproj`, `pom.xml`, `package.json`, `build.gradle`, `pyproject.toml` |
 | **Katman Yapısı** | Proje kök klasörü ve alt klasör hiyerarşisi |
 | **API Tanımları** | `*Controller.cs`, `*Router.*`, `*Handler.*`, `endpoints/**` |
-| **Veri Erişimi** | `*Repository.*`, `*DbContext.*`, `*Migration.*`, `schema.*` |
+| **Veri Erişimi** | `*Repository.*`, `*DbContext.*`, `*models.*`, `*Migration*`, `schema.*` |
 | **Bağımlılık Tanımları** | `appsettings.json`, `.env.example`, `docker-compose.yml` |
 | **Test Altyapısı** | `tests/**`, `__tests__/**`, `spec/**` |
 

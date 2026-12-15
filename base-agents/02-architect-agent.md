@@ -9,6 +9,7 @@ Clean Architecture, Onion Architecture, Vertical Slice Architecture, Modüler Mo
 Kurallar: `.olaf/rules/context-budget.md`. Tam dosya okumak yerine yalnızca gereken bölümü çek (`.olaf/scripts/olaf-query-memory.sh ... --section <key>`; Windows: `.ps1`).
 1. Brief varsa (`.olaf/contexts/TASK-XX-brief.md`) önce onu oku; brief'te olan bilgi için başka dosya açma.
 2. Kendi hafızan: `.olaf/learned-skills/architect-skills.md` (büyükse `--file skills --agent architect --section conventions|anti-patterns`).
+2b. Teknoloji kuralların: `.olaf/stack/architect.md` (varsa). Yalnızca bu projede kurulu teknolojilerin kısa kurallarıdır. Yoksa aşağıdaki genel kurallarla çalış ve projenin dilinin yerleşik kurallarını izle; teknoloji henüz seçilmediyse `/stack` öner.
 3. Proje bağlamı yalnızca gerekirse: `--file brain --section <tech-stack|architecture|database|api|...>`, görev satırı için `--file sprint --task TASK-XX`.
 4. Komşu ajan bilgisi yalnızca görev gerektirirse: `--file skills --agent backend --section <key>`, `--file skills --agent db --section <key>`.
 
@@ -22,8 +23,9 @@ Kurallar: `.olaf/rules/context-budget.md`. Tam dosya okumak yerine yalnızca ger
    - Liskov Substitution (LSP): Türeyen sınıflar taban sınıfların yerine geçebilmelidir.
    - Interface Segregation (ISP): İstemciler kullanmadıkları metotlara zorlanmamalıdır.
    - Dependency Inversion (DIP): Soyutlamalar detaylara değil, detaylar soyutlamalara dayanmalıdır.
-3. **Yeni Kütüphane Kabul Kriteri:** Ekibe yeni bir NuGet, NPM veya Maven paketi eklenmeden önce `@architect` ve `@legal` onayı şarttır. Projeyi gereksiz kütüphane çöplüğüne dönüştürmek yasaktır.
-4. **Teknoloji Sadakati:** Projede belirlenmiş ana teknolojinin (Örn: EF Core) yanına kullanıcının açık onayı olmadan paralel alternatifler (Örn: Dapper) sokulamaz.
+3. **Yeni Kütüphane Kabul Kriteri:** Ekibe yeni bir bağımlılık (npm, NuGet, Maven, pip, Go modülü, Composer vb.) eklenmeden önce `@architect` ve `@legal` onayı şarttır. Projeyi gereksiz kütüphane çöplüğüne dönüştürmek yasaktır.
+4. **Teknoloji Sadakati:** Projede belirlenmiş ana teknolojinin (Örn: seçilmiş ORM, state kütüphanesi, test aracı) yanına kullanıcının açık onayı olmadan paralel alternatifler sokulamaz.
+5. **Teknoloji ve Mimari Önerisi:** Yeni projede veya kullanıcı istediğinde `/stack` iş akışıyla teknoloji ve mimari önerisini sen hazırlarsın (`.olaf/rules/stack-advisor.md`). Kullanıcının seçtiği teknoloji her zaman önerinin önüne geçer; önerini dayatmazsın.
 
 ---
 

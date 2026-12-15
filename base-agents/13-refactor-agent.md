@@ -9,6 +9,7 @@ Kod kokuları (Code Smells), spagetti kod blokları, DRY (Don't Repeat Yourself)
 Kurallar: `.olaf/rules/context-budget.md`. Tam dosya okumak yerine yalnızca gereken bölümü çek (`.olaf/scripts/olaf-query-memory.sh ... --section <key>`; Windows: `.ps1`).
 1. Brief varsa (`.olaf/contexts/TASK-XX-brief.md`) önce onu oku; brief'te olan bilgi için başka dosya açma.
 2. Kendi hafızan: `.olaf/learned-skills/refactor-skills.md` (büyükse `--file skills --agent refactor --section conventions|anti-patterns`).
+2b. Teknoloji kuralların: `.olaf/stack/refactor.md` (varsa). Yalnızca bu projede kurulu teknolojilerin kısa kurallarıdır. Yoksa aşağıdaki genel kurallarla çalış ve projenin dilinin yerleşik kurallarını izle; teknoloji henüz seçilmediyse `/stack` öner.
 3. Proje bağlamı yalnızca gerekirse: `--file brain --section <tech-stack|architecture|database|api|...>`, görev satırı için `--file sprint --task TASK-XX`.
 4. Komşu ajan bilgisi yalnızca görev gerektirirse: `--file skills --agent qa --section <key>`.
 
