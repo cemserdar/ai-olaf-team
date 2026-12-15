@@ -41,8 +41,8 @@ Kullanıcı veya `@pm` şu şekillerde tetikler:
 2. **Seçici Hafıza Sorgusu:**
    ```bash
    # Mimari ve teknoloji bağlamını çek
-   ./scripts/olaf-query-memory.sh --file brain --section tech-stack
-   ./scripts/olaf-query-memory.sh --file brain --section architecture
+   .olaf/scripts/olaf-query-memory.sh --file brain --section tech-stack
+   .olaf/scripts/olaf-query-memory.sh --file brain --section architecture
    ```
 3. **Git Denetim İzi (Commit Trail):**
    ```bash
@@ -62,7 +62,7 @@ Hedef ajanın uzmanlık alanına göre ilgili kalite çerçevesini uygula:
 - **PM İçin:** Kapsam sapması oranı, DoD tamamlanma yüzdesi, sprint velocity.
 
 ### ADIM 4: RAPORU ÜRET VE KAYDET
-1. `templates/sector-report-template.md` şablonunu doldur.
+1. `.olaf/templates/sector-report-template.md` şablonunu doldur.
 2. Raporu `.olaf/reports/` dizinine kaydet:
    - Örn: `.olaf/reports/REPORT-BACKEND-TASK-05-20261024.md`
    - Örn: `.olaf/reports/REPORT-SECURITY-AUDIT-20261024.md`

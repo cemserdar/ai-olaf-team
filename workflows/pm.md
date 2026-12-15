@@ -15,9 +15,9 @@ Kullanıcıdan gelen yeni özellik, hata düzeltme, mimari değişiklik veya opt
 1. `.olaf/memory/TRAINING_REQUIRED.flag` dosyasının varlığını kontrol et:
    - **Eğer bayrak varsa:** "⚠️ Proje henüz eğitilmedi. Önce `/olaf-train` iş akışını başlatıyorum..." diyerek `/olaf-train` akışını tetikle veya kullanıcıya bildir.
    - **Eğer bayrak yoksa:** Bir sonraki adıma geç.
-2. **Seçici Hafıza Sorgusu (Selective Retrieval):** Proje mimarisi ve teknoloji yığını gerektiğinde tüm dosyayı yüklemek yerine `scripts/olaf-query-memory.ps1` (veya `.sh`) ile sorgula:
+2. **Seçici Hafıza Sorgusu (Selective Retrieval):** Proje mimarisi ve teknoloji yığını gerektiğinde tüm dosyayı yüklemek yerine `.olaf/scripts/olaf-query-memory.ps1` (veya `.sh`) ile sorgula:
    ```bash
-   ./scripts/olaf-query-memory.sh --file brain --section tech-stack --max-age 7
+   .olaf/scripts/olaf-query-memory.sh --file brain --section tech-stack --max-age 7
    ```
    Eğer genel planlama gerekiyorsa tam dosya (`--full`) okunabilir.
 
@@ -33,7 +33,7 @@ Kullanıcıdan gelen yeni özellik, hata düzeltme, mimari değişiklik veya opt
    - **Bağımlılık Analizi Yap:** Birbirini bloklamayan görevleri belirle ve **paralel kulvarlara (Kulvar A: Backend, Kulvar B: Mobil vb.)** ayır.
    - Yalnızca teknik olarak birbirine bağımlı olan görevlere sıralı önkoşul (blocking dependency) tanımla.
 3. **Temiz Context Brief Hazırla (`/context-handover`):**
-   - Her görev için `templates/task-context-brief-template.md` şablonunu kullanarak `.olaf/contexts/TASK-XX-brief.md` dosyasını üret.
+   - Her görev için `.olaf/templates/task-context-brief-template.md` şablonunu kullanarak `.olaf/contexts/TASK-XX-brief.md` dosyasını üret.
    - Dosya kapsamını (`READ ONLY` ve `WRITE ALLOWED`) netleştir; kapsam dışını yasakla.
    - Ajanları çağırırken geçmiş sohbeti değil, yalnızca bu brief dosyasını aktar. Brief hazır olmadan ajan çağrılamaz.
 
@@ -78,7 +78,7 @@ Kulvarlardaki işler tamamlandığında entegrasyon ve denetim adımları devrey
 - **`@refactor`:** Kod kokularını, DRY/SOLID ihlallerini ve bellek optimizasyonunu inceler.
 - **`@pm`:** Tüm kulvarlar tamamlandığında sprinti kapatır ve kullanıcı özetini sunar.
 
-> **ÖNEMLİ KURAL:** Bir ajanı devreye alırken, o ajanın hem `base-agents/<agent>.md` (genel DNA) hem de `.olaf/learned-skills/<agent>-skills.md` (projeye özel kuralları) dosyalarını hafızada birleştir!
+> **ÖNEMLİ KURAL:** Bir ajanı devreye alırken yalnızca çekirdek DNA (`.olaf/base-agents/<NN>-<agent>-agent.md`), ajanın kendi `.olaf/learned-skills/<agent>-skills.md` dosyası ve görev brief'i yüklenir. `train/` ve `ref/` ekleri yalnızca ilgili mod çalışırken okunur. Aynı sohbette yeni bir ajana geçerken bir önceki ajanın dosyalarını tekrar okuma; gerekirse onun çıktı manifestosuna bak (`.olaf/rules/context-budget.md`).
 
 ### ADIM 4: SÜREKLİ ÖĞRENME VE HAFIZA GÜNCELLEME KONTROLÜ
 İş tamamlandığında `@pm` şu kontrolleri zorunlu kılar:
@@ -86,6 +86,8 @@ Kulvarlardaki işler tamamlandığında entegrasyon ve denetim adımları devrey
 2. Görevde aktif rol alan her ajan, `.olaf/learned-skills/<agent>-skills.md` dosyasına yeni eklenen modelleri, kuralları veya dikkat edilmesi gereken noktaları yazdı mı?
 3. `.olaf/memory/project-brain.md` dosyasındaki teknoloji, entity veya endpoint listesi güncellendi mi?
 4. `.olaf/memory/active-sprint.md` içindeki görevlerin durumu "Tamamlandı" olarak işaretlendi mi?
+5. Sprint kapanıyorsa `/olaf-compact` çalıştırıldı mı? (Biten görevler arşive taşınır, hafıza dosyaları bütçeye iner.)
+6. Sohbet uzadıysa `/context-handover` ile oturum devri yazılıp kullanıcıya yeni sohbet önerildi mi?
 
 ### ADIM 5: KULLANICIYA YÖNETİCİ ÖZETİ RAPORU SUNMA
 Kullanıcıya son derece profesyonel, maddeler halinde Türkçe bir teslimat özeti sun:

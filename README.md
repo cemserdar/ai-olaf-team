@@ -239,7 +239,8 @@ Antigravity IDE ve VS Code içinde doğrudan kullanabileceğiniz hazır slash ko
 | **`/sync-skills`** | Git diff ve dosya değişikliklerini tarayarak ajanların hafıza dosyalarını günceller. | Değişiklikten etkilenen tüm ajanlar |
 | **`/review-all`** | Projeyi Mimari, Güvenlik, Performans, Test ve Hukuk açısından denetler, birleşik rapor sunar. | `@architect`, `@security`, `@refactor`, `@qa`, `@legal` |
 | **`/orchestrate-parallel`** | Bağımsız işleri izole Git Worktree alanlarında paralel çalıştırır, `@devops` ile test kapısından geçirip Squash Merge eder. | `@pm`, `@devops`, `@architect` ve atanan paralel ajanlar |
-| **`/context-handover`** | Her ajan çağrısını temiz context brief'i, dosya kapsamı kısıtı ve çıktı manifestosu ile yönetir; bağlam kirliliğini sıfırlar. | `@pm` ve atanan tüm uzman ajanlar |
+| **`/context-handover`** | Her ajan çağrısını temiz context brief'i, dosya kapsamı kısıtı ve çıktı manifestosu ile yönetir; bağlam kirliliğini sıfırlar. Sohbet uzayınca oturum devri yazar ve yeni sohbet önerir. | `@pm` ve atanan tüm uzman ajanlar |
+| **`/olaf-compact`** | Hafıza dosyalarını boyut bütçesine indirir, biten görevleri arşive taşır. | `@pm` |
 
 ---
 
@@ -455,6 +456,15 @@ $$\text{Deterministik Sonuç} = f(\text{Context Brief}, \text{Snapshot Hash}, \t
 
 ## 🧠 12. SEÇİCİ HAFIZA VE İSTEĞE BAĞLI GETİRME (SELECTIVE MEMORY RETRIEVAL — ADR-11 İLA ADR-14)
 
+### 💸 Token ve Bağlam Bütçesi (Kısa Özet)
+- **Her mesajda yüklenen tek dosya kısa bir yönlendiricidir** (`.olaf/OLAF.md`, yaklaşık 600 token). Ayrıntılı protokoller `.olaf/rules/` altındadır ve yalnızca ilgili iş yapılırken okunur.
+- **Ajan dosyaları ikiye bölünmüştür:** çekirdek DNA her `@etiket` çağrısında, eğitim eki (`.olaf/base-agents/train/`) yalnızca `/olaf-train` sırasında, mod ekleri (`.olaf/base-agents/ref/`) yalnızca `/arch-review` ve LLM güvenlik denetiminde okunur.
+- **`project-brain.md` her mesajda okunmaz:** oturum başına bir kez ve yalnızca gereken bölüm çekilir.
+- **Hafıza bütçesi:** brain 6 KB, sprint 4 KB, her skills dosyası 4 KB. Aşılınca `/olaf-compact`.
+- **Uzun sohbetler:** yaklaşık 40 mesajdan sonra `/context-handover` oturum devri yazar; yeni sohbet yalnızca devir notuyla başlar.
+- **Ölçüm:** `.olaf/scripts/olaf-token-report.sh` (Windows: `.ps1`) sabit yükü, ajan başına yükü ve bütçe aşımlarını gösterir. CI için `--strict` (`-Strict`).
+
+
 Her agent çağrısında tüm hafıza dosyalarını (`project-brain.md`, `active-sprint.md`, `<agent>-skills.md`) baştan sona yüklemek yerine, **yalnızca görevle ilgili bölümler on-demand getirilir**. Bu sayede context token tüketimi **%70 - %88** oranında azaltılır, bayat veri riski önlenir ve context kirliliği sıfırlanır.
 
 ### 📊 Token Tüketimi Karşılaştırması:
@@ -464,30 +474,30 @@ Her agent çağrısında tüm hafıza dosyalarını (`project-brain.md`, `active
 | **Orta Görev (Mimari Karar)** | ~6.000 token | ~1.200 token | **~80%** |
 | **Geniş Görev (Sprint İnceleme)** | ~8.000 token | ~2.500 token | **~69%** |
 
-### 🛠️ Seçici Hafıza Motoru Komutları (`scripts/olaf-query-memory`):
+### 🛠️ Seçici Hafıza Motoru Komutları (`.olaf/scripts/olaf-query-memory`):
 ```powershell
 # Windows PowerShell:
 # 1. Yalnızca teknoloji yığınını çek:
-.\scripts\olaf-query-memory.ps1 -File brain -Section tech-stack
+.\.olaf\scripts\olaf-query-memory.ps1 -File brain -Section tech-stack
 
 # 2. Sprint tahtasından tek bir görevi çek:
-.\scripts\olaf-query-memory.ps1 -File sprint -Task TASK-07
+.\.olaf\scripts\olaf-query-memory.ps1 -File sprint -Task TASK-07
 
 # 3. Belirli bir ajanın kodlama standartlarını çek:
-.\scripts\olaf-query-memory.ps1 -File skills -Agent backend -Section conventions
+.\.olaf\scripts\olaf-query-memory.ps1 -File skills -Agent backend -Section conventions
 
 # 4. Güncellik uyarısı (7 günden eski kararları uyar):
-.\scripts\olaf-query-memory.ps1 -File brain -Section tech-stack -MaxAgeDays 7
+.\.olaf\scripts\olaf-query-memory.ps1 -File brain -Section tech-stack -MaxAgeDays 7
 
 # 5. Geriye dönük uyumluluk (tam dosya yükleme):
-.\scripts\olaf-query-memory.ps1 -File brain -Full
+.\.olaf\scripts\olaf-query-memory.ps1 -File brain -Full
 
 # Linux & macOS (Bash):
-./scripts/olaf-query-memory.sh -f brain -s tech-stack
-./scripts/olaf-query-memory.sh -f sprint -t TASK-07
-./scripts/olaf-query-memory.sh -f skills -a backend -s conventions
-./scripts/olaf-query-memory.sh -f brain -s tech-stack --max-age 7
-./scripts/olaf-query-memory.sh -f brain --full
+.olaf/scripts/olaf-query-memory.sh -f brain -s tech-stack
+.olaf/scripts/olaf-query-memory.sh -f sprint -t TASK-07
+.olaf/scripts/olaf-query-memory.sh -f skills -a backend -s conventions
+.olaf/scripts/olaf-query-memory.sh -f brain -s tech-stack --max-age 7
+.olaf/scripts/olaf-query-memory.sh -f brain --full
 ```
 
 ### 🧪 Doğrulama ve Güvenlik Test Paketi (`scripts/olaf-memory-test`):
@@ -503,6 +513,7 @@ Her agent çağrısında tüm hafıza dosyalarını (`project-brain.md`, `active
 - **Test C:** Güncellik uyarısı (`--max-age` eski kayıtlarda `⚠️ UYARI` verir)
 - **Test D:** Sınır dışı güvenlik (Path Traversal `../../etc/passwd` derhal engellenir)
 - **Test E:** Geriye dönük uyumluluk (`--full` tam dosya bütünlüğünü korur)
+- **Test F:** Kurulu projede (`.olaf/scripts/` altından) şablon değil gerçek proje hafızası okunur
 
 ---
 

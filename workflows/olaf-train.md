@@ -41,6 +41,7 @@ Tespit edilen bulguları `.olaf/memory/project-brain.md` içine tam metin olarak
 - Docker, CI/CD ve çalışma ortamı değişkenleri
 
 ### ADIM 4: 15 AJANIN SKILL DOSYALARINI DİNAMİK OLARAK YAZ
+> **Token bütçesi:** Ajanları tek tek işle. Her ajan için çekirdek DNA'ya ek olarak eğitim ekini (`.olaf/base-agents/train/<NN>-<agent>-agent.md`) oku; bu ek yalnızca eğitimde kullanılır. Her skills dosyası **en fazla 4 KB** olsun: örnek ve yer tutucu metin değil, yalnızca bu projede gözlenen kısa ve kesin kurallar yaz. Şablondaki `## KEY:` başlıklarını koru (seçici sorgu bu başlıklarla çalışır).
 Aşağıdaki 15 ajanın her biri için `.olaf/learned-skills/<agent>-skills.md` dosyasını aç ve ajanın ağzından o projeye özel öğrenilen kuralları yaz:
 
 1. **`pm-skills.md`**: Proje teslim kuralları, aktif sprint hedefleri, hangi ajanın hangi modülden sorumlu olduğu.

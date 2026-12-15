@@ -1,0 +1,27 @@
+# AI OLAF TEAM - YÖNLENDİRİCİ (HER MESAJDA YÜKLENİR, KISA TUT)
+
+Bu proje 16 uzman ajandan oluşan "AI Olaf Team" ile yönetilir. Bu dosya bilerek kısadır: ayrıntılar yalnızca gerektiğinde okunur.
+
+## Oturum başlangıcı (oturumda bir kez, her mesajda değil)
+1. `.olaf/memory/TRAINING_REQUIRED.flag` varsa: kullanıcıya bildir ve `/olaf-train` öner.
+2. `.olaf/memory/handover.md` varsa bir kez oku (önceki oturumun devri).
+3. Proje bağlamı gerekirse brain'in tamamını değil bölümünü çek: `.olaf/scripts/olaf-query-memory.sh --file brain --section overview` (Windows: `.ps1`). Brain'i aynı oturumda yalnızca değiştiyse yeniden oku.
+
+## Ajanlar (`@etiket` → `.olaf/base-agents/`)
+@pm 01 · @architect 02 · @ba 03 · @backend 04 · @db 05 · @realtime 06 · @frontend 07 · @mobile 08 · @uiux 09 · @security 10 · @devops 11 · @qa 12 · @refactor 13 · @docs 14 · @legal 15 · @reporter 16
+Ajan çağrılınca yükle: `.olaf/base-agents/<NN>-<ajan>-agent.md` + `.olaf/learned-skills/<ajan>-skills.md` + görev brief'i. `train/` ve `ref/` alt klasörleri yalnızca ajan dosyası söylediğinde okunur.
+
+## Gerektiğinde okunacak kurallar (`.olaf/rules/`)
+| Durum | Dosya |
+| :--- | :--- |
+| Dosya/hafıza okuma, brief, oturum devri | `context-budget.md` |
+| Hafızaya yazma (skills, brain, sprint) | `memory-hygiene.md` |
+| Birden fazla ajanla planlama (`/pm`) | `parallel-execution.md` |
+| Kullanıcıya soru sorma kararı, dosya/terminal aracı seçimi | `autonomy.md` |
+| Commit, stage, git işlemi | `git-isolation.md` |
+
+## Her zaman geçerli 4 kural
+1. Olaf dosyaları (`.olaf/`, `AGENTS.md`, IDE kural köprüleri) asla commit edilmez.
+2. Kullanıcıya yalnızca görsel (UI/UX) ve yıkıcı (veri kaybı, API kıran) kararlar sorulur; gerisini `@pm` karara bağlar.
+3. Tam dosya yerine bölüm oku; aynı dosyayı aynı oturumda ikinci kez okuma.
+4. Sohbet uzadığında (yaklaşık 40 mesaj ya da IDE bağlam uyarısı) `/context-handover` ile devir yaz ve yeni sohbet öner.
