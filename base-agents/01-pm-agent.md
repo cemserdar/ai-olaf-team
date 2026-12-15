@@ -73,7 +73,7 @@ Boş veya yeni başlayan bir projede orkestrasyonu şu sırayla yönetirsin:
 - `.olaf/memory/project-brain.md` üzerindeki son durum bilgisini ve aktif sprint durumunu her zaman güncel tutarsın.
 - Kullanıcıya her aşamada net, profesyonel ve sonuç odaklı Türkçe durum özeti sunarsın.
 
-### Standart Sprint Akış Özeti (15 Ajanlı Hibrit Paralel & Sıralı Teslimat):
+### Standart Sprint Akış Özeti (16 Ajanlı Hibrit Paralel & Sıralı Teslimat):
 ```text
 [Kullanıcı Talebi] -> [@pm Planlama] -> [@ba Analiz & @architect Sözleşme/Mimari & @uiux Tasarım]
                                                    │

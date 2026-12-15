@@ -90,7 +90,7 @@ cd ~/ai-olaf-team
 # Git reposunu başlatın
 git init
 git add .
-git commit -m "feat: AI Olaf Team 15 kişilik otonom takım ilk kurulumu"
+git commit -m "feat: AI Olaf Team 16 kişilik otonom takım ilk kurulumu"
 
 # GitHub üzerinde özel (private) bir repo oluşturun ve bağlayın
 git branch -M main
@@ -172,7 +172,7 @@ Halihazırda yazılmış kodları olan bir projeye (C#, TypeScript, Java, Python
 
 ```text
 [Mevcut Proje Klasörü] -> olaf-init -> [.olaf Kurulur + Röntgen Çekilir]
-           -> IDE'yi Aç -> /olaf-train -> [15 Ajan Eğitilir & Hazır!]
+           -> IDE'yi Aç -> /olaf-train -> [16 Ajan Eğitilir & Hazır!]
 ```
 
 ### 1. Adım: Proje Klasöründe `olaf-init` Çalıştırın
@@ -193,7 +193,7 @@ Antigravity IDE veya VS Code sohbet kutusunu açın ve şunu yazın:
 ```
 **Ajanlar Ne Yapar?**
 - Gerçek kod dosyalarını (`Program.cs`, `DbContext`, `Controllers`, `Services`, `App.tsx` vb.) baştan aşağı okurlar.
-- 15 ajanın her biri kendi `.olaf/learned-skills/<agent>-skills.md` dosyasını açar ve projenin kurallarını ajanın kendi ağzından yazar.
+- 16 ajanın her biri kendi `.olaf/learned-skills/<agent>-skills.md` dosyasını açar ve projenin kurallarını ajanın kendi ağzından yazar.
 - Eğitim tamamlandığında `TRAINING_REQUIRED.flag` otomatik silinir ve takım göreve hazır hale gelir!
 
 ---
@@ -210,7 +210,7 @@ olaf-init
 ```
 **Neler Olur?**
 - Betik kod olmadığını anlar ve projeyi **GREENFIELD** olarak işaretler.
-- 15 ajanın temel şablonları hazırlanır, bayrak dosyası konmaz.
+- 16 ajanın temel şablonları hazırlanır, bayrak dosyası konmaz.
 
 ### 2. Adım: IDE'de @pm ile Projeyi Tarif Edin
 Antigravity veya VS Code sohbetinde şunu yazın:
@@ -234,7 +234,7 @@ Antigravity IDE ve VS Code içinde doğrudan kullanabileceğiniz hazır slash ko
 
 | Komut | Açıklama | Hangi Ajanlar Devreye Girer? |
 | :--- | :--- | :--- |
-| **`/olaf-train`** | Projeyi derinlemesine tarar, mimari beyni (`project-brain.md`) doldurur ve 15 ajanı eğitir. | Tüm Takım (15 Ajan) |
+| **`/olaf-train`** | Projeyi derinlemesine tarar, mimari beyni (`project-brain.md`) doldurur ve 16 ajanı eğitir. | Tüm Takım (16 Ajan) |
 | **`/pm [görev]`** | Verilen görevi analiz eder, parçalara böler ve doğru sırayla uzman ajanları çalıştırır. | `@pm` (ve atanan alt ajanlar) |
 | **`/sync-skills`** | Git diff ve dosya değişikliklerini tarayarak ajanların hafıza dosyalarını günceller. | Değişiklikten etkilenen tüm ajanlar |
 | **`/review-all`** | Projeyi Mimari, Güvenlik, Performans, Test ve Hukuk açısından denetler, birleşik rapor sunar. | `@architect`, `@security`, `@refactor`, `@qa`, `@legal` |
@@ -301,7 +301,7 @@ Mevcut hook'ların korunduğunu ve lint hatası anında commit'in durduğunu ken
 ```
 
 ### 🔄 Bilgisayarlar Arası Senkronizasyon:
-- Ekibin temel beyni, 15 ajanın mesleki DNA'sı ve iş akışları `~/ai-olaf-team/` merkezi repo dizininizde yaşar.
+- Ekibin temel beyni, 16 ajanın mesleki DNA'sı ve iş akışları `~/ai-olaf-team/` merkezi repo dizininizde yaşar.
 - Masaüstünüzde veya laptopunuzda `~/ai-olaf-team/` dizinindeyken `git push` ve `git pull` yaparak ekibinizi her zaman güncel tutabilirsiniz.
 - Yeni bir bilgisayarda projenizi klonladığınızda, sadece proje klasöründe `olaf-init` yazmanız ekibin projeye anında adapte olması için yeterlidir.
 
@@ -311,7 +311,7 @@ Mevcut hook'ların korunduğunu ve lint hatası anında commit'in durduğunu ken
 
 ```text
 ~/ai-olaf-team/
-├── base-agents/                    # 15 Uzman Ajanın Temel DNA / Karakter Dosyaları
+├── base-agents/                    # 16 Uzman Ajanın Temel DNA / Karakter Dosyaları
 │   ├── 01-pm-agent.md              # Proje Yöneticisi & Takım Orkestra Şefi (@pm)
 │   ├── 02-architect-agent.md       # Baş Yazılım Mimarı (@architect)
 │   ├── 03-ba-agent.md              # İş Analisti & Product Owner (@ba)

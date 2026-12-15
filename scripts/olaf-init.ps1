@@ -276,7 +276,7 @@ if ($isBrownfield) {
     $trainingStatus = "EĞİTİM GEREKLİ (/olaf-train çalıştırılmalı)"
     Write-Host "$cYellow⚡ Proje Türü:$cReset $projectType ($srcCount kaynak dosya/paket tespit edildi)"
     
-    [System.IO.File]::WriteAllText($trainingFlagFile, "Bu projede mevcut kaynak kodlar tespit edildi. Lütfen /olaf-train komutunu çalıştırarak 15 ajanı eğitin.`n", $utf8NoBom)
+    [System.IO.File]::WriteAllText($trainingFlagFile, "Bu projede mevcut kaynak kodlar tespit edildi. Lütfen /olaf-train komutunu çalıştırarak 16 ajanı eğitin.`n", $utf8NoBom)
     
     Write-Host "$cBlue📋 Paket ve Teknoloji Analizi Yapılıyor...$cReset"
     
@@ -461,7 +461,7 @@ Herhangi bir IDE'de (Antigravity IDE, VS Code Gemini Code Assist, GitHub Copilot
 ## 🚨 ZORUNLU İLK ADIM: HAFIZA VE EĞİTİM KONTROLÜ
 1. Kullanıcıdan gelen her mesajda, öncelikle `.olaf/memory/project-brain.md` dosyasını oku.
 2. `.olaf/memory/TRAINING_REQUIRED.flag` dosyasının olup olmadığını kontrol et:
-   - **EĞER VARSA:** Projenin eğitilmesi gerekmektedir. Kullanıcıya bildir veya doğrudan `/olaf-train` iş akışını çalıştırarak 15 ajanın `.olaf/learned-skills/<agent>-skills.md` dosyalarını projenin kodlarıyla doldur.
+   - **EĞER VARSA:** Projenin eğitilmesi gerekmektedir. Kullanıcıya bildir veya doğrudan `/olaf-train` iş akışını çalıştırarak 16 ajanın `.olaf/learned-skills/<agent>-skills.md` dosyalarını projenin kodlarıyla doldur.
    - **EĞER YOKSA:** Normal operasyon modunda devam et.
 
 ---
@@ -739,7 +739,7 @@ if ($isBrownfield) {
     Write-Host "`n$cBold$cYellow👉 SIRADAKİ ADIM (ÖNEMLİ):$cReset"
     Write-Host "Projenizde mevcut kodlar tespit edildi! Lütfen Antigravity veya VS Code sohbetinde:"
     Write-Host "   $cBold$cCyan/olaf-train$cReset"
-    Write-Host "komutunu çalıştırarak 15 kişilik ekibin projeyi öğrenmesini sağlayın.`n"
+    Write-Host "komutunu çalıştırarak 16 kişilik ekibin projeyi öğrenmesini sağlayın.`n"
 } else {
     Write-Host "`n$cBold$cGreen👉 SIRADAKİ ADIM:$cReset"
     Write-Host "Sıfırdan proje geliştirme hazır! Antigravity veya VS Code sohbetinde:"

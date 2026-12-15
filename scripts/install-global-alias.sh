@@ -136,5 +136,5 @@ fi
 echo -e "\nArtık dilediğiniz herhangi bir proje klasörüne gidip:"
 echo -e "   - Sıfırdan kurulum için: ${COLOR_GREEN}${COLOR_BOLD}olaf-init${COLOR_RESET}"
 echo -e "   - Mevcut projeyi güncellemek için: ${COLOR_GREEN}${COLOR_BOLD}olaf-update${COLOR_RESET}"
-echo -e "yazarak 15 kişilik otonom ekibin en güncel yeteneklerini projenize dahil edebilirsiniz!"
+echo -e "yazarak 16 kişilik otonom ekibin en güncel yeteneklerini projenize dahil edebilirsiniz!"
 echo -e "${COLOR_GREEN}🛡️  Tüm projelerinizde Olaf ekip dosyaları otomatik olarak Git commit'lerinden korunur.${COLOR_RESET}\n"

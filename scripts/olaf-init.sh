@@ -2,7 +2,7 @@
 # ==============================================================================
 # AI OLAF TEAM - OTONOM YAZILIM TAKIMI PROJE ENTEGRASYON MOTORU (olaf-init)
 # ==============================================================================
-# Bu betik, çalıştırıldığı herhangi bir projeye "AI Olaf Team" 15 kişilik otonom
+# Bu betik, çalıştırıldığı herhangi bir projeye "AI Olaf Team" 16 kişilik otonom
 # ekibini bağlar, projenin röntgenini çeker, hafıza ve kural köprülerini kurar.
 # ==============================================================================
 
@@ -178,7 +178,7 @@ if [ "$IS_BROWNFIELD" = true ]; then
     echo -e "${COLOR_YELLOW}⚡ Proje Türü:${COLOR_RESET} $PROJECT_TYPE ($SRC_COUNT kaynak dosya/paket tespit edildi)"
     
     # Bayrak dosyasını oluştur
-    echo "Bu projede mevcut kaynak kodlar tespit edildi. Lütfen /olaf-train komutunu çalıştırarak 15 ajanı eğitin." > "$TARGET_DIR/.olaf/memory/TRAINING_REQUIRED.flag"
+    echo "Bu projede mevcut kaynak kodlar tespit edildi. Lütfen /olaf-train komutunu çalıştırarak 16 ajanı eğitin." > "$TARGET_DIR/.olaf/memory/TRAINING_REQUIRED.flag"
     
     # Derin Röntgen Bilgilerini Topla
     echo -e "${COLOR_BLUE}📋 Paket ve Teknoloji Analizi Yapılıyor...${COLOR_RESET}"
@@ -340,7 +340,7 @@ Herhangi bir IDE'de (Antigravity IDE, VS Code Gemini Code Assist, GitHub Copilot
 ## 🚨 ZORUNLU İLK ADIM: HAFIZA VE EĞİTİM KONTROLÜ
 1. Kullanıcıdan gelen her mesajda, öncelikle `.olaf/memory/project-brain.md` dosyasını oku.
 2. `.olaf/memory/TRAINING_REQUIRED.flag` dosyasının olup olmadığını kontrol et:
-   - **EĞER VARSA:** Projenin eğitilmesi gerekmektedir. Kullanıcıya bildir veya doğrudan `/olaf-train` iş akışını çalıştırarak 15 ajanın `.olaf/learned-skills/<agent>-skills.md` dosyalarını projenin kodlarıyla doldur.
+   - **EĞER VARSA:** Projenin eğitilmesi gerekmektedir. Kullanıcıya bildir veya doğrudan `/olaf-train` iş akışını çalıştırarak 16 ajanın `.olaf/learned-skills/<agent>-skills.md` dosyalarını projenin kodlarıyla doldur.
    - **EĞER YOKSA:** Normal operasyon modunda devam et.
 
 ---
@@ -375,7 +375,7 @@ Projede kod yazıldığında, bir bug çözüldüğünde veya yeni bir model ekl
 ---
 
 ## ⚡ PARALEL İCRA VE BAĞIMSIZ KULVARLAR PROTOKOLÜ (PARALLEL EXECUTION)
-1. **Tüm 15 Ajan İçin Geçerlidir - Birbirini Bloklamayan İşler Paralel Yapılır:** Ekipteki 15 ajanın tamamı bağımsızlık durumuna göre paralel çalışır. Yalnızca backend ve mobil değil; geliştirme devam ederken `@devops` (CI/CD, Docker), `@legal` (Lisans ve KVKK), `@docs` (Dokümantasyon) ve `@qa` (Test senaryoları) gibi bağımsız tüm iş paketleri eş zamanlı yürütülür.
+1. **Tüm 16 Ajan İçin Geçerlidir - Birbirini Bloklamayan İşler Paralel Yapılır:** Ekipteki 16 ajanın tamamı bağımsızlık durumuna göre paralel çalışır. Yalnızca backend ve mobil değil; geliştirme devam ederken `@devops` (CI/CD, Docker), `@legal` (Lisans ve KVKK), `@docs` (Dokümantasyon), `@reporter` (Denetim ve teslimat raporlama) ve `@qa` (Test senaryoları) gibi bağımsız tüm iş paketleri eş zamanlı yürütülür.
 2. **Yalnızca Bloklayıcı Bağımlılıklar Sıralı Bekler:** Bir ajan yalnızca kendisini teknik olarak bloklayan ön koşul görev tamamlanmadığında bekler (Örn: `@db` şema ve migration'ı bitirmeden `@backend` veritabanı sorgusu yazamaz; API/DTO sözleşmesi netleşmeden nihai mobil entegrasyon tamamlanamaz). Ortak veri/API sözleşmesi belirlendiği andan itibaren backend, mobil, web ve altyapı işleri paralel ilerler.
 3. **Çok Kulvarlı Koordinasyon:** `@pm` işleri analiz ederken bağımsız iş paketlerini tespit eder ve eş zamanlı yürütülecek kulvarlara (`Track 1: Backend/DB`, `Track 2: Mobil`, `Track 3: Web`, `Track 4: DevOps`, `Track 5: Legal`, `Track 6: QA/Docs` vb.) dağıtır.
 
@@ -593,7 +593,7 @@ if [ "$IS_BROWNFIELD" = true ]; then
     echo -e "\n${COLOR_YELLOW}${COLOR_BOLD}👉 SIRADAKİ ADIM (ÖNEMLİ):${COLOR_RESET}"
     echo -e "Projenizde mevcut kodlar tespit edildi! Lütfen Antigravity veya VS Code sohbetinde:"
     echo -e "   ${COLOR_CYAN}${COLOR_BOLD}/olaf-train${COLOR_RESET}"
-    echo -e "komutunu çalıştırarak 15 kişilik ekibin projeyi öğrenmesini sağlayın."
+    echo -e "komutunu çalıştırarak 16 kişilik ekibin projeyi öğrenmesini sağlayın."
 else
     echo -e "\n${COLOR_GREEN}${COLOR_BOLD}👉 SIRADAKİ ADIM:${COLOR_RESET}"
     echo -e "Sıfırdan proje geliştirme hazır! Antigravity veya VS Code sohbetinde:"

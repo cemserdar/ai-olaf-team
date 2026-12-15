@@ -1,11 +1,11 @@
-# 🚀 /olaf-train - Otonom Proje Tarama ve 15 Ajanı Eğitme İş Akışı
+# 🚀 /olaf-train - Otonom Proje Tarama ve 16 Ajanı Eğitme İş Akışı
 
-Bu iş akışı, projenin mevcut kod tabanını baştan aşağı tarayarak 15 kişilik AI Olaf Team'i o projeye özel eğitir.
+Bu iş akışı, projenin mevcut kod tabanını baştan aşağı tarayarak 16 kişilik AI Olaf Team'i o projeye özel eğitir.
 
 ---
 
 ## 🎯 İŞ AKIŞI HEDEFİ
-Projedeki tüm kodları, kütüphaneleri, mimari desenleri ve kuralları analiz etmek; `.olaf/memory/project-brain.md` dosyasını doldurmak ve 15 ajanın `.olaf/learned-skills/<agent>-skills.md` dosyalarını bizzat o projenin kurallarıyla sıfırdan yazarak `TRAINING_REQUIRED.flag` dosyasını kaldırmak.
+Projedeki tüm kodları, kütüphaneleri, mimari desenleri ve kuralları analiz etmek; `.olaf/memory/project-brain.md` dosyasını doldurmak ve 16 ajanın `.olaf/learned-skills/<agent>-skills.md` dosyalarını bizzat o projenin kurallarıyla sıfırdan yazarak `TRAINING_REQUIRED.flag` dosyasını kaldırmak.
 
 ---
 
@@ -40,8 +40,8 @@ Tespit edilen bulguları `.olaf/memory/project-brain.md` içine tam metin olarak
 - Standart API yanıt formatları ve hata fırlatma modelleri
 - Docker, CI/CD ve çalışma ortamı değişkenleri
 
-### ADIM 4: 15 AJANIN SKILL DOSYALARINI DİNAMİK OLARAK YAZ
-Aşağıdaki 15 ajanın her biri için `.olaf/learned-skills/<agent>-skills.md` dosyasını aç ve ajanın ağzından o projeye özel öğrenilen kuralları yaz:
+### ADIM 4: 16 AJANIN SKILL DOSYALARINI DİNAMİK OLARAK YAZ
+Aşağıdaki 16 ajanın her biri için `.olaf/learned-skills/<agent>-skills.md` dosyasını aç ve ajanın ağzından o projeye özel öğrenilen kuralları yaz:
 
 1. **`pm-skills.md`**: Proje teslim kuralları, aktif sprint hedefleri, hangi ajanın hangi modülden sorumlu olduğu.
 2. **`architect-skills.md`**: Katman kuralları, izin verilen referans yönleri, tasarım desenleri (Repository, Mediator, CQRS).
@@ -58,10 +58,11 @@ Aşağıdaki 15 ajanın her biri için `.olaf/learned-skills/<agent>-skills.md` 
 13. **`refactor-skills.md`**: Projede dikkat çeken kod kokuları, refactor edilecek sıcak noktalar, isimlendirme disiplini.
 14. **`docs-skills.md`**: Dokümantasyon formatı, Swagger endpoint açıklamaları, Mermaid şema kuralları.
 15. **`legal-skills.md`**: Tespit edilen NuGet/NPM paket lisansları, KVKK/GDPR kişisel veri içeren alanlar (TCKN, telefon, e-posta).
+16. **`reporter-skills.md`**: Projeye uygulanacak rapor standartları (ISO/IEC 25010, IEEE 829, DORA, OWASP), `.olaf/outputs/` ve `.olaf/contexts/` kayıt düzeni, commit mesajı/CHANGELOG konvansiyonları, raporlarda izlenecek metrikler (test kapsamı, DORA ölçümleri) ve raporların yazılacağı dizin.
 
 ### ADIM 5: EĞİTİMİ TAMAMLA VE BAYRAĞI KALDIR
 - `.olaf/memory/TRAINING_REQUIRED.flag` dosyasını sil.
 - Kullanıcıya detaylı bir Türkçe rapor sun:
   - Keşfedilen Mimari ve Teknoloji Özeti
-  - Eğitilen 15 Ajanın Öğrendiği Temel Kurallar
+  - Eğitilen 16 Ajanın Öğrendiği Temel Kurallar
   - Takımın göreve hazır olduğu müjdesi ve ilk görev için `/pm` komutu önerisi.

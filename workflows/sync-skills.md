@@ -1,6 +1,6 @@
 # 🔄 /sync-skills - Hafıza Eşitleme ve Dinamik Yetenek Güncelleme İş Akışı
 
-Bu iş akışı, projede manuel olarak veya diğer araçlarla yapılan son kod değişikliklerini tarayarak 15 kişilik AI Olaf Team'in hafıza dosyalarını (`.olaf/learned-skills/`) ve mimari beynini (`.olaf/memory/project-brain.md`) anlık olarak günceller.
+Bu iş akışı, projede manuel olarak veya diğer araçlarla yapılan son kod değişikliklerini tarayarak 16 kişilik AI Olaf Team'in hafıza dosyalarını (`.olaf/learned-skills/`) ve mimari beynini (`.olaf/memory/project-brain.md`) anlık olarak günceller.
 
 ---
 
@@ -25,6 +25,8 @@ Projedeki son git commit'leri, staging değişiklikleri veya yeni eklenen dosya 
    - `Dockerfile`, `docker-compose.yml`, `.github/` -> `@devops`
    - `tests/`, `*.Tests.cs`, `*.spec.ts` -> `@qa`
    - `package.json`, `*.csproj`, `pom.xml` -> `@legal`, `@security`, `@architect`
+   - `docs/`, `README.md`, Swagger/OpenAPI dosyaları -> `@docs`
+   - `.olaf/outputs/`, `.olaf/contexts/`, `CHANGELOG.md`, `reports/` -> `@reporter`
 
 ### ADIM 2: İLGİLİ AJANLARIN SKILL DOSYALARINI GÜNCELLE
 Tespit edilen her dosya grubu için ilgili ajanın `.olaf/learned-skills/<agent>-skills.md` dosyasını aç:

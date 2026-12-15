@@ -15,7 +15,7 @@
 
 ## KEY: task-board
 ### 📋 2. GÖREV DAĞILIMI VE AJAN ATAMALARI
-Aşağıdaki tablo, görevlerin bağımlılıklarını ve 15 ajanın birbirini bloklamayan işlerinin paralel yürütüldüğü kulvarları belirler:
+Aşağıdaki tablo, görevlerin bağımlılıklarını ve 16 ajanın birbirini bloklamayan işlerinin paralel yürütüldüğü kulvarları belirler:
 
 | Kulvar / Faz | Görev ID | Görev Açıklaması | Sorumlu Ajan(lar) | Bağımlılık | Yürütme Modu | Durum | Çıktı Dosyaları / Etkilenen Kodlar |
 | :--- | :--- | :--- | :--- | :--- | :--- | :---: | :--- |
