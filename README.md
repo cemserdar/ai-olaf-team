@@ -7,6 +7,30 @@
 
 > **"Tek bir terminal komutuyla (`olaf-init`) istediğiniz herhangi bir projeye bağlanan; mimarisini inceleyip kendi kurallarını kendisi yazan ve masaüstü/laptop bilgisayarlarınız arasında GitHub üzerinden kusursuz senkronize olan profesyonel AI yazılım takımı."**
 
+## ⚡ Tek Komutla Kurulum
+
+Projenizin klasöründe tek satır çalıştırın. Komut merkezi repoyu `~/ai-olaf-team` klasörüne indirir (varsa günceller), `olaf-init`, `olaf-update` ve `olaf-status` komutlarını kurar ve bir git projesinin içindeyseniz Olaf'ı o projeye kurar. Aynı satırı tekrar çalıştırmak her şeyi günceller.
+
+**Linux / macOS / Git Bash:**
+```bash
+curl -fsSL https://raw.githubusercontent.com/cemserdar/ai-olaf-team/main/install.sh | bash
+```
+
+**Windows (PowerShell):**
+```powershell
+irm https://raw.githubusercontent.com/cemserdar/ai-olaf-team/main/install.ps1 | iex
+```
+
+Seçenek vermek isterseniz (profil, IDE köprüleri):
+```bash
+curl -fsSL https://raw.githubusercontent.com/cemserdar/ai-olaf-team/main/install.sh | bash -s -- --profile web --ide agents,claude
+```
+```powershell
+$env:OLAF_ARGS = "--profile web --ide agents,claude"; irm https://raw.githubusercontent.com/cemserdar/ai-olaf-team/main/install.ps1 | iex
+```
+
+Gereken tek şey `git`. Sadece komutları kurup projeye dokunmamak için bash'te `--no-init`, PowerShell'de `$env:OLAF_NO_INIT = "1"` kullanın. Elle kurulum adımları aşağıda, 3. bölümde.
+
 ---
 
 ## 📑 İÇİNDEKİLER
@@ -79,6 +103,8 @@ Geleneksel AI prompt sistemlerinin en büyük sorunu şudur: Her projede aynı g
 ---
 
 ## 💻 3. İLK KURULUM VE GITHUB SENKRONİZASYONU (MASAÜSTÜ & LAPTOP)
+
+> Kısa yol: her bilgisayarda yukarıdaki [tek komutla kurulum](#-tek-komutla-kurulum) satırını çalıştırmanız yeterli. Bu bölüm adımları elle yapmak veya kendi fork'unuzu kullanmak isteyenler içindir.
 
 Takımınızı bir kere kurduktan sonra hem masaüstü hem laptop bilgisayarınızda aynı güncel versiyonu kullanabilirsiniz.
 
