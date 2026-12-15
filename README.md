@@ -31,6 +31,19 @@ $env:OLAF_ARGS = "--profile web --ide agents,claude"; irm https://raw.githubuser
 
 Gereken tek şey `git`. Sadece komutları kurup projeye dokunmamak için bash'te `--no-init`, PowerShell'de `$env:OLAF_NO_INIT = "1"` kullanın. Elle kurulum adımları aşağıda, 3. bölümde.
 
+### 🧭 Komut Özeti
+
+| Komut | Ne yapar? | Ayrıntı |
+|---|---|---|
+| `olaf-init` | Projeye kurar: her şey `.olaf/` içinde, kökte yalnızca `AGENTS.md` | [Tek klasör düzeni](#-projede-ne-olu%C5%9Fur-tek-klas%C3%B6r-kurulumu) |
+| `olaf-init --profile web` | Yalnızca gereken ajanları kurar (`full`, `web`, `mobile`, `backend`, `minimal`) | [Profiller](#-profiller-yaln%C4%B1zca-gereken-ajanlar%C4%B1-kurun) |
+| `olaf-init --ide agents,claude,skills` | IDE köprüleri: Claude Code alt ajanları ve slash komutları, SKILL.md, Gemini, Copilot... | [`--ide` seçenekleri](#-projede-ne-olu%C5%9Fur-tek-klas%C3%B6r-kurulumu) |
+| `olaf-update --pull` | Merkezi repoyu çeker ve projeyi kayıtlı seçimlerle günceller | [Güncelleme](#4-ad%C4%B1m-halihaz%C4%B1rda-olaf-kullanan-projeleri-g%C3%BCncelleme-olaf-update) |
+| `olaf-update --add legal` / `--remove realtime` | Ajan ekler veya çıkarır (hafıza silinmez) | [Profiller](#-profiller-yaln%C4%B1zca-gereken-ajanlar%C4%B1-kurun) |
+| `olaf-status` | Sürüm, güncelleme var mı, profil, model katmanları, elle değişen dosyalar | [Güncelleme](#4-ad%C4%B1m-halihaz%C4%B1rda-olaf-kullanan-projeleri-g%C3%BCncelleme-olaf-update) |
+| `.olaf/config` → `model.docs=large` | Ajanın model katmanını değiştirir (`small`, `medium`, `large`, `inherit`) | [Model katmanı](#-ajan-ba%C5%9F%C4%B1na-model-katman%C4%B1) |
+| `.olaf/custom/<ajan>.md` | Ajana kalıcı ek talimat; güncellemede hiç dokunulmaz | [Güncelleme](#4-ad%C4%B1m-halihaz%C4%B1rda-olaf-kullanan-projeleri-g%C3%BCncelleme-olaf-update) |
+
 ---
 
 ## 📑 İÇİNDEKİLER
