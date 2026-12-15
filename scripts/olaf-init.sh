@@ -1362,7 +1362,7 @@ if [ -d "$TARGET_DIR/.git" ]; then
     PRE_GUARD=$(cat << 'EOF'
 # >>> AI OLAF TEAM PRE-COMMIT GUARD >>>
 if [ -f ".olaf/scripts/olaf-pre-commit-guard.sh" ]; then
-    bash ".olaf/scripts/olaf-pre-commit-guard.sh" || true
+    bash ".olaf/scripts/olaf-pre-commit-guard.sh" || exit 1
 fi
 # <<< AI OLAF TEAM PRE-COMMIT GUARD <<<
 EOF
@@ -1378,21 +1378,18 @@ if [ -f ".olaf/memory/project-brain.md" ]; then
     LAST_MSG=$(git log -1 --format="%s" 2>/dev/null)
     LAST_DATE=$(git log -1 --format="%cd" --date=format:'%Y-%m-%d %H:%M:%S' 2>/dev/null)
 
-    sed -e "s/Son Commit ID:.*/Son Commit ID: $LAST_HASH/g" \
-        -e "s/Son Commit Mesajı:.*/Son Commit Mesajı: $LAST_MSG/g" \
-        -e "s/Son Değişiklik Tarihi:.*/Son Değişiklik Tarihi: $LAST_DATE/g" \
-        .olaf/memory/project-brain.md > .olaf/memory/project-brain.tmp 2>/dev/null && \
+    # awk + ENVIRON: commit mesajındaki / & \ gibi karakterler bozmaz
+    OLAF_H="$LAST_HASH" OLAF_M="$LAST_MSG" OLAF_D="$LAST_DATE" awk '
+        function put(k, v) { i = index($0, k); if (i) $0 = substr($0, 1, i - 1) k " " v }
+        { put("Son Commit ID:", ENVIRON["OLAF_H"]); put("Son Commit Mesajı:", ENVIRON["OLAF_M"]); put("Son Değişiklik Tarihi:", ENVIRON["OLAF_D"]); print }
+    ' .olaf/memory/project-brain.md > .olaf/memory/project-brain.tmp 2>/dev/null && \
         mv .olaf/memory/project-brain.tmp .olaf/memory/project-brain.md 2>/dev/null || true
 fi
 # <<< AI OLAF TEAM POST-COMMIT SYNC <<<
 EOF
 )
-    if [ -f "$TARGET_DIR/.git/hooks/post-commit" ] && grep -q "AI OLAF TEAM POST-COMMIT SYNC" "$TARGET_DIR/.git/hooks/post-commit"; then
-        echo -e "${COLOR_GREEN}✓ post-commit kancası zaten mevcut.${COLOR_RESET}"
-    else
-        upsert_hook_block "$TARGET_DIR/.git/hooks/post-commit" "AI OLAF TEAM POST-COMMIT SYNC" "$POST_SYNC"
-        echo -e "${COLOR_GREEN}✓ post-commit kancası oluşturuldu.${COLOR_RESET}"
-    fi
+    upsert_hook_block "$TARGET_DIR/.git/hooks/post-commit" "AI OLAF TEAM POST-COMMIT SYNC" "$POST_SYNC"
+    echo -e "${COLOR_GREEN}✓ post-commit kancası hazır.${COLOR_RESET}"
 fi
 
 # 10a. SÜRÜM VE DOSYA ÖZETİ (olaf-status ve olaf-update elle yapılan değişiklikleri buradan anlar)

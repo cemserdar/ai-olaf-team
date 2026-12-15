@@ -4,7 +4,8 @@
 # ==============================================================================
 # .git/hooks/pre-commit bu betiği çağırır. Commit'e girmek üzere olan Olaf
 # dosyalarını (.olaf/ ve .olaf/managed-paths içindeki köprüler) staging'den
-# çıkarır; projenin kendi dosyalarına dokunmaz. Commit'i asla durdurmaz.
+# çıkarır; projenin kendi dosyalarına dokunmaz. Commit'i yalnızca geriye hiçbir
+# dosya kalmadıysa durdurur (yoksa git boş bir commit oluştururdu).
 # ==============================================================================
 
 PATHS=(.olaf)
@@ -27,5 +28,9 @@ else
     git rm --cached -r -q --ignore-unmatch -- "${PATHS[@]}" 2>/dev/null || true
 fi
 
+if git diff --cached --quiet 2>/dev/null; then
+    echo "⛔ [AI Olaf Team] Commit'te yalnızca Olaf dosyaları vardı; boş commit oluşmasın diye commit iptal edildi."
+    exit 1
+fi
 echo "✓ [AI Olaf Team] Yalnızca projenin kaynak kodları commit edilecek."
 exit 0

@@ -112,14 +112,14 @@ else
     if [ -z "$DONE" ]; then
         echo "  Henüz biten görev yok."
     else
-        echo '  ajan            görev     ~token/çağrı'
+        echo '  ajan            görev ~Olaf yükü/çağrı'
         while IFS=$'\t' read -r n a; do
             dna=0
             for f in "$ROOT/.olaf/base-agents/"[0-9][0-9]-"$a"-agent.md; do [ -f "$f" ] && dna=$(wc -c < "$f" | tr -d ' '); done
             sk=0; [ -f "$ROOT/.olaf/learned-skills/$a-skills.md" ] && sk=$(wc -c < "$ROOT/.olaf/learned-skills/$a-skills.md" | tr -d ' ')
             printf '  %-14s %6s %16s\n' "@$a" "$n" "$(( (dna + sk) * 10 / 32 ))"
         done <<< "$DONE"
-        echo "  (~token/çağrı: ajan DNA + skills, brief ve kod hariç; ~3,2 bayt = 1 token)"
+        echo "  (~Olaf yükü: yalnızca ajan DNA + skills, ~3,2 bayt = 1 token. Gerçek çağrı IDE sistem istemi, araçlar, brief ve kodla çok daha büyüktür; Claude Code'da yukarıdaki gerçek kullanıma bakın.)"
     fi
 fi
 exit 0
