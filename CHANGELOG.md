@@ -1,0 +1,80 @@
+# Değişiklik Günlüğü
+
+AI Olaf Team'deki tüm önemli değişiklikler bu dosyada tutulur.
+Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) düzenine, sürüm numaraları [Anlamsal Sürümleme](https://semver.org/lang/tr/) kurallarına uyar.
+
+Sürüm yayınlama: `VERSION` dosyasını artırın ve aynı numarayla aşağıya bir bölüm ekleyin. Değişiklik `main` dalına girince GitHub Actions `vX.Y.Z` etiketini ve bu bölümün metniyle GitHub Release'i kendiliğinden oluşturur (`.github/workflows/release.yml`). CI, `VERSION` ile en üstteki bölüm uyuşmazsa hata verir.
+
+## [Yayınlanmadı]
+
+## [2.4.0] - 2026-12-15
+
+### Eklendi
+- **`olaf-doctor` (bash + PowerShell):** Kurulumu baştan sona denetler ve `--fix` ile onarır.
+  - Ortam: merkezi repo, `AI_OLAF_TEAM_DIR`, git, jq, `~/.local/bin` komutlarının silinmiş/taşınmış repoyu gösterip göstermediği.
+  - Proje: `.olaf/config` satırları (bilinmeyen ide, profil, ajan, model anahtarı; `stack.mode`, `budget.*` değerleri; tekrarlanan anahtar), eksik ve elle değişmiş Olaf dosyaları, hafıza dosyaları, IDE köprüleri, `.claude/settings.local.json` (geçerli JSON mu, bütçe kancası var mı), `.git/info/exclude`, pre-commit kancası, git'e girmiş `.olaf` dosyaları, yarım kalmış pano kilidi ve geçici dosyalar.
+  - Onarım: config önce `.olaf/custom/backup/<tarih>-doctor/` altına yedeklenip düzeltilir; kayıp config kurulu ajanlardan ve köprülerden yeniden kurulur; eksik dosyalar kayıtlı seçimlerle `olaf-init` çalıştırılarak geri getirilir; komutlar yeniden kurulur. Hafıza ve `.olaf/custom` silinmez, kullanıcının kendi JSON dosyasına dokunulmaz.
+  - Çıkış kodu: 0 = hata yok, 1 = hata var (betiklerde ve CI'da kullanılabilir).
+- **`CHANGELOG.md`** ve otomatik sürüm yayını: `main`'e giren her yeni `VERSION` için `vX.Y.Z` etiketi ve GitHub Release. İlk çalıştırmada geçmiş sürümler (2.0.0–2.3.0) de etiketlenir.
+- `scripts/olaf-doctor-test.sh`: kurulumu bilerek bozup doktorun bulduğunu ve onardığını doğrulayan testler (bash ve PowerShell raporları satır satır karşılaştırılır).
+
+### Değişti
+- `olaf-doctor` global komut olarak kurulur ve `.olaf/scripts/` içine kopyalanır.
+
+## [2.3.0] - 2026-12-15
+
+### Eklendi
+- Teknoloji paketleri (`stacks/`): dotnet, java, node, python, go, php, ruby, rust, react, angular, vue, svelte, flutter, react-native, android, ios. Her ajan yalnızca kendi bölümünü okur.
+- Projedeki teknolojileri otomatik bulma (`--stack auto`, varsayılan) ve elle seçim (`--stack python,vue`, `--stack none`).
+- `/stack` iş akışı: yeni projede teknoloji ve mimari önerisi, önerinin altında kısa avantaj listesi. `/pm` teknoloji seçilmemişse önce bunu çalıştırır.
+
+### Değişti
+- 16 ajanın DNA'sı teknolojiden bağımsız hâle getirildi (.NET/React'e özel kurallar genel kurallara çevrildi).
+
+### Düzeltildi
+- pre-commit kancası yalnızca Olaf dosyaları stage'liyken boş commit oluşturuyordu; artık commit iptal edilir.
+- post-commit kancası `/` veya `&` içeren commit mesajlarında beyni güncellemiyordu.
+- `olaf-stats` etiketi ve sprint şablonundaki örnek satır düzeltildi.
+
+## [2.2.0] - 2026-12-15
+
+### Eklendi
+- Token bütçesi ve otomatik devir (`olaf-budget`): Claude Code kancalarıyla gerçek bağlam boyutunu izler, eşikte uyarır, sınırda devir notu yazdırır. Ayarlar: `budget.limit`, `budget.warn`.
+- Ortak görev panosu (`olaf-board`): `active-sprint.md` içindeki tablo üzerinden görev alma, bitirme, devretme ve bloke etme.
+- Projeler arası ortak bilgi (`olaf-knowledge`, `~/.olaf/knowledge/`).
+- `olaf-stats`: Claude Code oturum kayıtlarından ajan başına token kullanımı.
+
+## [2.1.0] - 2026-12-15
+
+### Eklendi
+- Orkestratör (@pm) ve diğer ajanlar için ayrı model seçimi; istenirse ajan başına model. Katman (small/medium/large/inherit) veya gerçek model adı yazılabilir.
+- `olaf-init --models` etkileşimli seçici ve `--model orchestrator=...,default=...,<ajan>=...`.
+
+## [2.0.0] - 2026-12-15
+
+### Eklendi
+- Tek komutla kurulum: `install.sh` (curl | bash) ve `install.ps1` (irm | iex).
+- Kurulum profilleri (`full`, `web`, `mobile`, `backend`, `minimal`) ve `--agents`, `--add`, `--remove`.
+- Ajan kataloğu (`core/agents.tsv`) ve ajan başına model katmanı.
+- Sürüm takibi (`VERSION`, `.olaf/version`, `.olaf/manifest.sha256`), `olaf-update` (`--pull`) ve `olaf-status`.
+- Claude Code (`.claude/agents`, `.claude/skills`), Agent Skills (`.agents/skills`) ve Gemini CLI alt ajan formatları.
+- GitHub Actions CI: sözdizimi, ShellCheck, Linux ve Windows (PowerShell 5.1 dahil) testleri.
+- MIT lisansı.
+
+### Değişti
+- Tüm kurulum tek `.olaf/` klasöründe; proje kökünde varsayılan olarak yalnızca kısa bir `AGENTS.md` yönlendirmesi kalır. Diğer köprüler `--ide` ile isteğe bağlıdır.
+- Token yükü azaltıldı: kısa yönlendirici, bölünmüş ajan dosyaları, hafıza bütçesi (mesaj başına sabit yük ~6.200 → ~800 token).
+
+### Kaldırıldı
+- Yinelenen `scripts/install-windows.bat`.
+
+## Sürüm numarası öncesi (2026-10-30)
+
+İlk sürümler (etiketlenmedi): 16 uzman ajan, `olaf-init`, hafıza sistemi, git izolasyonu, worktree ile paralel çalışma, Windows/macOS/Linux desteği.
+
+[Yayınlanmadı]: https://github.com/cemserdar/ai-olaf-team/compare/v2.4.0...HEAD
+[2.4.0]: https://github.com/cemserdar/ai-olaf-team/compare/v2.3.0...v2.4.0
+[2.3.0]: https://github.com/cemserdar/ai-olaf-team/compare/v2.2.0...v2.3.0
+[2.2.0]: https://github.com/cemserdar/ai-olaf-team/compare/v2.1.0...v2.2.0
+[2.1.0]: https://github.com/cemserdar/ai-olaf-team/compare/v2.0.0...v2.1.0
+[2.0.0]: https://github.com/cemserdar/ai-olaf-team/releases/tag/v2.0.0

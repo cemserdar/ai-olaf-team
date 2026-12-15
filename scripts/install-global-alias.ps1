@@ -105,9 +105,9 @@ if (-not (Test-Path $localBin)) {
 
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
-# olaf-init / olaf-update / olaf-status başlatıcıları (CMD, Windows Terminal ve Git Bash için)
+# olaf-init / olaf-update / olaf-status / olaf-doctor başlatıcıları (CMD, Windows Terminal ve Git Bash için)
 $repoDirUnix = $repoDir.Replace('\', '/')
-foreach ($cmdName in @("olaf-init", "olaf-update", "olaf-status")) {
+foreach ($cmdName in @("olaf-init", "olaf-update", "olaf-status", "olaf-doctor")) {
     $cmdWrapper = @"
 @echo off
 setlocal
@@ -150,7 +150,7 @@ Write-Host "$cGreen$symCheck Çalıştırılabilir Başlatıcılar Oluşturuldu:
 Write-Host "   - $localBin\olaf-init.cmd (CMD / Terminal)"
 Write-Host "   - $localBin\olaf-init.bat (Batch)"
 Write-Host "   - $localBin\olaf-init (Git Bash / MSYS)"
-Write-Host "   - olaf-update ve olaf-status için aynı üç başlatıcı"
+Write-Host "   - olaf-update, olaf-status ve olaf-doctor için aynı üç başlatıcı"
 
 # 5. PATH ORTAM DEĞİŞKENİNİ GÜNCELLE
 try {
@@ -186,6 +186,7 @@ function Invoke-OlafScript([string]`$name, [object[]]`$rest) {
 function olaf-init { Invoke-OlafScript "olaf-init" `$args }
 function olaf-update { Invoke-OlafScript "olaf-update" `$args }
 function olaf-status { Invoke-OlafScript "olaf-status" `$args }
+function olaf-doctor { Invoke-OlafScript "olaf-doctor" `$args }
 # <<< AI OLAF TEAM GLOBAL INTEGRATION <<<
 "@
 
@@ -265,5 +266,7 @@ Write-Host "`nDeğişikliklerin geçerli olması için PowerShell, CMD veya VS C
 Write-Host "Artık dilediğiniz herhangi bir proje klasörüne gidip:"
 Write-Host "   - Sıfırdan ekibi dahil etmek için: $cBold$cGreen olaf-init $cReset"
 Write-Host "   - Mevcut projeyi güncellemek için: $cBold$cGreen olaf-update $cReset"
+Write-Host "   - Kurulum durumunu görmek için: $cBold$cGreen olaf-status $cReset"
+Write-Host "   - Bozuk kurulumu bulup onarmak için: $cBold$cGreen olaf-doctor --fix $cReset"
 Write-Host "yazarak otonom ekibin en güncel yeteneklerini projenize aktarabilirsiniz!"
 Write-Host "$cGreen🛡️  Tüm projelerinizde Olaf ekip dosyaları otomatik olarak Git commit'lerinden korunur.$cReset`n"

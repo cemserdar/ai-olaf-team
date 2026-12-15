@@ -2,7 +2,7 @@
 # ==============================================================================
 # AI OLAF TEAM - GLOBAL ALIAS VE ÇALIŞTIRMA KURULUM BETİĞİ
 # ==============================================================================
-# Bu betik, 'olaf-init', 'olaf-update' ve 'olaf-status' komutlarını sistem genelinde (~/.local/bin, ~/.bashrc ve
+# Bu betik, 'olaf-init', 'olaf-update', 'olaf-status' ve 'olaf-doctor' komutlarını sistem genelinde (~/.local/bin, ~/.bashrc ve
 # ~/.zshrc) tanımlayarak herhangi bir klasörden tek kelimeyle çağrılmasını sağlar.
 # ==============================================================================
 
@@ -26,9 +26,9 @@ REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 echo -e "${COLOR_GREEN}✓ AI Olaf Team Repo Yolu:${COLOR_RESET} $REPO_DIR"
 
-# 1. ~/.local/bin İÇİNE ÇALIŞTIRILABİLİR WRAPPER'LAR OLUŞTUR (olaf-init, olaf-update, olaf-status)
+# 1. ~/.local/bin İÇİNE ÇALIŞTIRILABİLİR WRAPPER'LAR OLUŞTUR (olaf-init, olaf-update, olaf-status, olaf-doctor)
 mkdir -p "$HOME/.local/bin"
-for pair in "olaf-init:olaf-init.sh" "olaf-update:olaf-update.sh" "olaf-status:olaf-status.sh"; do
+for pair in "olaf-init:olaf-init.sh" "olaf-update:olaf-update.sh" "olaf-status:olaf-status.sh" "olaf-doctor:olaf-doctor.sh"; do
     cmd="${pair%%:*}"
     target="${pair#*:}"
     WRAPPER_PATH="$HOME/.local/bin/$cmd"
@@ -52,6 +52,7 @@ export PATH="\$HOME/.local/bin:\$PATH"
 alias olaf-init="bash \$AI_OLAF_TEAM_DIR/scripts/olaf-init.sh"
 alias olaf-update="bash \$AI_OLAF_TEAM_DIR/scripts/olaf-update.sh"
 alias olaf-status="bash \$AI_OLAF_TEAM_DIR/scripts/olaf-status.sh"
+alias olaf-doctor="bash \$AI_OLAF_TEAM_DIR/scripts/olaf-doctor.sh"
 # <<< AI OLAF TEAM GLOBAL INTEGRATION <<<
 EOF
 )
@@ -68,10 +69,10 @@ upsert_profile() {
             "$rc.olaf-tmp" > "$rc"
         rm -f "$rc.olaf-tmp"
         echo "$CONFIG_SNIPPET" >> "$rc"
-        echo -e "${COLOR_GREEN}✓ $rc içindeki Olaf tanımları güncellendi (olaf-init, olaf-update, olaf-status).${COLOR_RESET}"
+        echo -e "${COLOR_GREEN}✓ $rc içindeki Olaf tanımları güncellendi (olaf-init, olaf-update, olaf-status, olaf-doctor).${COLOR_RESET}"
     else
         echo "$CONFIG_SNIPPET" >> "$rc"
-        echo -e "${COLOR_GREEN}✓ $rc dosyasına olaf-init, olaf-update, olaf-status ve PATH eklendi.${COLOR_RESET}"
+        echo -e "${COLOR_GREEN}✓ $rc dosyasına olaf-init, olaf-update, olaf-status, olaf-doctor ve PATH eklendi.${COLOR_RESET}"
     fi
 }
 
@@ -128,5 +129,6 @@ echo -e "\nArtık dilediğiniz herhangi bir proje klasörüne gidip:"
 echo -e "   - Sıfırdan kurulum için: ${COLOR_GREEN}${COLOR_BOLD}olaf-init${COLOR_RESET}"
 echo -e "   - Mevcut projeyi güncellemek için: ${COLOR_GREEN}${COLOR_BOLD}olaf-update${COLOR_RESET} (merkezi repoyu da çekmek için: olaf-update --pull)"
 echo -e "   - Kurulum durumunu görmek için: ${COLOR_GREEN}${COLOR_BOLD}olaf-status${COLOR_RESET}"
+echo -e "   - Bozuk kurulumu bulup onarmak için: ${COLOR_GREEN}${COLOR_BOLD}olaf-doctor --fix${COLOR_RESET}"
 echo -e "yazarak otonom ekibin en güncel yeteneklerini projenize dahil edebilirsiniz!"
 echo -e "${COLOR_GREEN}🛡️  Tüm projelerinizde Olaf ekip dosyaları otomatik olarak Git commit'lerinden korunur.${COLOR_RESET}\n"
