@@ -25,6 +25,7 @@ Projedeki son git commit'leri, staging değişiklikleri veya yeni eklenen dosya 
    - `Dockerfile`, `docker-compose.yml`, `.github/` -> `@devops`
    - `tests/`, `*.Tests.cs`, `*.spec.ts` -> `@qa`
    - `package.json`, `*.csproj`, `pom.xml` -> `@legal`, `@security`, `@architect`
+   - `.olaf/outputs/`, `reports/`, test/coverage/CI sonuç dosyaları -> `@reporter`
 
 ### ADIM 2: İLGİLİ AJANLARIN SKILL DOSYALARINI GÜNCELLE
 Tespit edilen her dosya grubu için ilgili ajanın `.olaf/learned-skills/<agent>-skills.md` dosyasını aç:

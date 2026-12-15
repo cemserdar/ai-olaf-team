@@ -265,5 +265,5 @@ Write-Host "`nDeğişikliklerin geçerli olması için PowerShell, CMD veya VS C
 Write-Host "Artık dilediğiniz herhangi bir proje klasörüne gidip:"
 Write-Host "   - Sıfırdan ekibi dahil etmek için: $cBold$cGreen olaf-init $cReset"
 Write-Host "   - Mevcut projeyi güncellemek için: $cBold$cGreen olaf-update $cReset"
-Write-Host "yazarak 15 kişilik otonom ekibin en güncel yeteneklerini projenize aktarabilirsiniz!"
+Write-Host "yazarak otonom ekibin en güncel yeteneklerini projenize aktarabilirsiniz!"
 Write-Host "$cGreen🛡️  Tüm projelerinizde Olaf ekip dosyaları otomatik olarak Git commit'lerinden korunur.$cReset`n"
