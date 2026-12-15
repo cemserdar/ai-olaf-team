@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><title>Todo Demo</title>
+<style>
+body{font-family:sans-serif;max-width:480px;margin:40px auto;padding:0 12px}
+li.done span.title{text-decoration:line-through;color:#888}
+li.overdue{color:#c00;font-weight:bold}
+li.overdue .due::before{content:"Gecikmiş: "}
+.due{font-size:.85em;margin-left:6px}
+#filters{margin:12px 0}#filters button{margin-right:4px}
+#filters button.active{background:#333;color:#fff}
+#err{color:#c00;min-height:1.2em}
+</style></head>
+<body><h1>Yapılacaklar</h1>
+<form id="f"><input id="t" placeholder="Yeni iş" required> <input id="d" type="date" aria-label="Son tarih"> <button>Ekle</button></form>
+<div id="err" role="alert"></div>
+<div id="filters">
+<button type="button" data-filter="all">Tümü</button><button type="button" data-filter="active">Aktif</button><button type="button" data-filter="done">Biten</button><button type="button" data-filter="overdue">Gecikmiş</button>
+</div>
+<ul id="list"></ul>
+<script>
+const token=sessionStorage.getItem('token'); if(!token) location.href='/login.html';
+const auth={Authorization:'Bearer '+token};
+let filter='all';
+function mark(){for(const b of document.querySelectorAll('#filters button')){const on=b.dataset.filter===filter;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on);}}
+async function load(){
+ mark();
+ const r=await fetch('/api/todos?filter='+encodeURIComponent(filter),{headers:auth});
+ if(!r.ok){err.textContent='Liste yüklenemedi.';return;}
+ const todos=await r.json();
+ list.textContent='';
+ if(!todos.length){const li=document.createElement('li');li.id='empty';li.textContent='Gösterilecek iş yok.';list.appendChild(li);return;}
+ for(const t of todos){
+  const li=document.createElement('li');
+  li.className=(t.done?'done ':'')+(t.overdue?'overdue':'');
+  const cb=document.createElement('input');cb.type='checkbox';cb.checked=t.done;
+  const title=document.createElement('span');title.className='title';title.textContent=t.title;
+  const del=document.createElement('button');del.textContent='Sil';
+  li.append(cb,' ',title);
+  if(t.dueDate){const due=document.createElement('span');due.className='due';due.textContent=t.dueDate;li.append(due);}
+  li.append(' ',del);
+  cb.onchange=()=>fetch('/api/todos/'+t.id+'/toggle',{method:'POST',headers:auth}).then(load);
+  del.onclick=()=>fetch('/api/todos/'+t.id,{method:'DELETE',headers:auth}).then(load);
+  list.appendChild(li);
+ }
+}
+for(const b of document.querySelectorAll('#filters button'))b.onclick=()=>{filter=b.dataset.filter;load();};
+f.onsubmit=async e=>{
+ e.preventDefault();err.textContent='';
+ const body={title:t.value};if(d.value)body.dueDate=d.value;
+ const r=await fetch('/api/todos',{method:'POST',headers:{...auth,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(!r.ok){let m='Kaydedilemedi.';try{m=(await r.json()).error||m;}catch(_){}err.textContent=m;return;}
+ t.value='';d.value='';load();
+};
+load();
+</script></body></html>

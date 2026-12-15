@@ -7,6 +7,20 @@ Sürüm yayınlama: `VERSION` dosyasını artırın ve aynı numarayla aşağıy
 
 ## [Yayınlanmadı]
 
+## [2.5.0] - 2026-12-15
+
+### Eklendi
+- **`/olaf-eval` ajan çıktı kalitesi testi:** Dört sabit görev (giriş ekranı `/pm`, hata düzeltme `@backend`, güvenlik incelemesi `@security`, API dokümanı `@docs`) projenin içinde ayrı bir örnek projede (`.olaf/evals/work/`) o an kullanılan yapay zekâ ile yapılır. API anahtarı gerekmez; Claude Code, Antigravity, Cursor, Codex ve diğerlerinde çalışır.
+  - Puanlama otomatik: ajanın görmediği gizli testler, projenin kendi testleri, regresyon testinin eski hatalı kodu yakalaması, değişiklik kapsamı, dosya ve yanıt içeriği. Her görev 100 puan.
+  - Token: Claude Code'da oturum kayıtlarından kendiliğinden (ana sohbet + alt ajanlar), diğer araçlarda `--tokens N`. Süre her araçta.
+  - `report` önceki çalıştırmayla karşılaştırır: bir görevde 10 puandan fazla düşüş `KALİTE DÜŞTÜ` (çıkış kodu 1), %30'dan fazla token artışı uyarı. Geçmiş: `.olaf/evals/results/history.tsv`.
+  - Görev sırasında proje hafızasına yazılanlar puanlamadan sonra geri alınır.
+- `evals/selftest.sh`: puanlamanın kendi testi (yapay zekâ çağırmaz), CI'da koşar.
+
+### Değişti
+- `olaf-init` `.olaf/evals/` klasörünü kurar (örnek çözümler dağıtılmaz, sonuçlar güncellemede korunur).
+- `/pm`, bir `/olaf-eval` görevi içinde çağrıldığında eğitim ve teknoloji kontrolünü atlar.
+
 ## [2.4.0] - 2026-12-15
 
 ### Eklendi

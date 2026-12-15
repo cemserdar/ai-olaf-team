@@ -984,6 +984,29 @@ foreach ($s in @("olaf-worktree.ps1", "olaf-worktree.sh", "olaf-query-memory.ps1
     }
 }
 
+# Ajan kalite testleri (/olaf-eval): .olaf/evals/ (results/ ve work/ korunur; örnek çözümler dağıtılmaz)
+$centralEvals = Join-Path $olafCentralDir "evals"
+if (Test-Path -LiteralPath (Join-Path $centralEvals "tasks")) {
+    $olafEvalsDir = Join-Path $olafDir "evals"
+    foreach ($d in @("tasks", "fixtures", "lib")) {
+        $dst = Join-Path $olafEvalsDir $d
+        if (Test-Path -LiteralPath $dst) { Remove-Item -LiteralPath $dst -Recurse -Force }
+    }
+    New-Item -ItemType Directory -Force -Path $olafEvalsDir | Out-Null
+    foreach ($d in @("tasks", "fixtures", "lib")) {
+        Copy-Item -LiteralPath (Join-Path $centralEvals $d) -Destination $olafEvalsDir -Recurse -Force
+    }
+    Get-ChildItem -LiteralPath (Join-Path $olafEvalsDir "tasks") -Directory | ForEach-Object {
+        foreach ($r in @("reference", "reference.answer.md")) {
+            $rp = Join-Path $_.FullName $r
+            if (Test-Path -LiteralPath $rp) { Remove-Item -LiteralPath $rp -Recurse -Force }
+        }
+    }
+    foreach ($f in @("olaf-eval.sh", "olaf-eval.ps1", "README.md")) {
+        Copy-Item -LiteralPath (Join-Path $centralEvals $f) -Destination (Join-Path $olafEvalsDir $f) -Force
+    }
+}
+
 # .olaf/ klasörü kendi kendini git'ten gizler (projenin .gitignore dosyasına dokunulmaz)
 [System.IO.File]::WriteAllText((Join-Path $olafDir ".gitignore"), "# AI Olaf Team: bu klasörün tamamı yereldir, commit edilmez.`n*`n", $utf8NoBom)
 

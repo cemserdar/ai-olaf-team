@@ -34,3 +34,7 @@ GEMINI.md
 .idea/
 *.suo
 *.user
+
+# Ajan kalite testi çalışma kopyaları ve sonuçları (olaf-eval repoda denenirse)
+evals/work/
+evals/results/

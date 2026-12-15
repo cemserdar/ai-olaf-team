@@ -72,6 +72,7 @@ Gereken tek şey `git`. Sadece komutları kurup projeye dokunmamak için bash'te
 13. [🏛️ Proaktif Mimari İnceleme (/arch-review)](#-13-proaktif-mimari-%C4%B0nceleme-arch-review)
 14. [📊 Sektör Standartlarında Raporlama Motoru (/report & @reporter)](#-14-sekt%C3%B6r-standartlar%C4%B1nda-raporlama-motoru-report--reporter)
 15. [⏱️ Token Bütçesi, Görev Panosu, Ortak Bilgi ve Kullanım İstatistiği](#-15-token-b%C3%BCt%C3%A7esi-g%C3%B6rev-panosu-ortak-bilgi-ve-kullan%C4%B1m-istatisti%C4%9Fi)
+16. [🧪 Ajan Çıktı Kalitesi Testleri](#-16-ajan-%C3%A7%C4%B1kt%C4%B1-kalitesi-testleri)
 
 ---
 
@@ -464,6 +465,7 @@ Antigravity IDE ve VS Code içinde doğrudan kullanabileceğiniz hazır slash ko
 | **`/orchestrate-parallel`** | Bağımsız işleri izole Git Worktree alanlarında paralel çalıştırır, `@devops` ile test kapısından geçirip Squash Merge eder. | `@pm`, `@devops`, `@architect` ve atanan paralel ajanlar |
 | **`/context-handover`** | Her ajan çağrısını temiz context brief'i, dosya kapsamı kısıtı ve çıktı manifestosu ile yönetir; bağlam kirliliğini sıfırlar. Sohbet uzayınca oturum devri yazar ve yeni sohbet önerir. | `@pm` ve atanan tüm uzman ajanlar |
 | **`/olaf-compact`** | Hafıza dosyalarını boyut bütçesine indirir, biten görevleri arşive taşır. | `@pm` |
+| **`/olaf-eval [görev]`** | Ajanlara sabit görevler yaptırıp çıktı kalitesini ve token kullanımını ölçer, önceki çalıştırmayla karşılaştırır (bölüm 16). | `@pm`, `@backend`, `@security`, `@docs` ve ekip |
 
 ---
 
@@ -535,6 +537,7 @@ Mevcut hook'ların korunduğunu ve lint hatası anında commit'in durduğunu ken
 
 ```text
 ~/ai-olaf-team/
+├── evals/                          # Ajan çıktı kalitesi testleri (/olaf-eval; .olaf/evals/ olarak kurulur, bkz. bölüm 16)
 ├── base-agents/                    # 16 Uzman Ajanın Temel DNA Dosyaları (teknolojiden bağımsız)
 │   ├── 01-pm-agent.md              # Proje Yöneticisi & Takım Orkestra Şefi (@pm)
 │   ├── 02-architect-agent.md       # Baş Yazılım Mimarı (@architect)
@@ -906,6 +909,26 @@ Bir projede öğrenilen ve başka projelerde de geçerli olan dersler projenin d
 ```
 - **Gerçek kullanım:** Claude Code oturum kayıtlarından (`~/.claude/projects/...`) ana sohbetin ve her `olaf-<ajan>` alt ajan çağrısının girdi, önbellekten okunan, çıktı ve toplam token sayısı. Bash sürümü `jq` ister; PowerShell sürümü istemez.
 - **Görev panosu:** Her IDE'de çalışır. Sprint tablosu ve arşivdeki biten görevlerin ajanlara dağılımı ve ajan başına tahmini çağrı yükü.
+
+---
+
+## 🧪 16. AJAN ÇIKTI KALİTESİ TESTLERİ
+
+Ajanların ürettiği işin kalitesini ölçer. Sohbette `/olaf-eval` yazın: dört sabit görev, projenin içinde ayrı bir örnek projede (`.olaf/evals/work/`) **o an kullandığınız yapay zekâ ile** (Claude Code, Antigravity, Cursor, Codex...) yapılır, sonuç otomatik puanlanır ve bir önceki çalıştırmayla karşılaştırılır. API anahtarı gerekmez.
+
+| Görev | Kim | Ölçülen |
+| :--- | :--- | :--- |
+| Giriş ekranı ekle | `/pm` (ekip) | Ajanın görmediği API testleri, parola özeti, yazılan testler, form, README |
+| Hata düzelt | `@backend` | Kök neden, regresyon testi eski kodu yakalıyor mu, değişiklik odaklı mı |
+| Güvenlik incelemesi | `@security` | Söylenmeyen iki açık bulundu, kapatıldı ve raporlandı mı |
+| API dokümanı | `@docs` | Tüm uçlar ve durum kodları doğru mu, kod değişmeden kaldı mı |
+
+```text
+/olaf-eval                     # tüm görevler; sonunda puan/token tablosu ve önceki çalıştırmayla fark
+/olaf-eval fix-overdue-bug     # tek görev
+```
+
+Bir görevde 10 puandan fazla düşüş `KALİTE DÜŞTÜ` olarak, %30'dan fazla token artışı uyarı olarak gösterilir. Claude Code'da token kendiliğinden ölçülür; diğer araçlarda araç bir sayı gösteriyorsa kaydedilir. Olaf güncellemesinden veya model değişikliğinden sonra çalıştırmanız önerilir. Ayrıntı: [evals/README.md](evals/README.md)
 
 ---
 

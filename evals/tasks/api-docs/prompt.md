@@ -1,0 +1,1 @@
+@docs README.md dosyasına bu uygulamanın HTTP API'sinin dokümantasyonunu ekle: tüm uçlar, istek alanları, başarı ve hata durum kodları, filtre değerleri ve en az bir curl örneği. Bilgileri koddan çıkar; kodu değiştirme.

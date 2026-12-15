@@ -852,6 +852,16 @@ for s in olaf-worktree.sh olaf-worktree.ps1 olaf-query-memory.sh olaf-query-memo
 done
 chmod +x "$TARGET_DIR/.olaf/scripts/"*.sh 2>/dev/null || true
 
+# Ajan kalite testleri (/olaf-eval): .olaf/evals/ (results/ ve work/ korunur; örnek çözümler dağıtılmaz)
+if [ -d "$OLAF_CENTRAL_DIR/evals/tasks" ]; then
+    rm -rf "$TARGET_DIR/.olaf/evals/tasks" "$TARGET_DIR/.olaf/evals/fixtures" "$TARGET_DIR/.olaf/evals/lib"
+    mkdir -p "$TARGET_DIR/.olaf/evals"
+    cp -R "$OLAF_CENTRAL_DIR/evals/tasks" "$OLAF_CENTRAL_DIR/evals/fixtures" "$OLAF_CENTRAL_DIR/evals/lib" "$TARGET_DIR/.olaf/evals/"
+    rm -rf "$TARGET_DIR/.olaf/evals/tasks/"*/reference "$TARGET_DIR/.olaf/evals/tasks/"*/reference.answer.md
+    cp -f "$OLAF_CENTRAL_DIR/evals/olaf-eval.sh" "$OLAF_CENTRAL_DIR/evals/olaf-eval.ps1" "$OLAF_CENTRAL_DIR/evals/README.md" "$TARGET_DIR/.olaf/evals/"
+    chmod +x "$TARGET_DIR/.olaf/evals/olaf-eval.sh" 2>/dev/null || true
+fi
+
 # .olaf/ klasörü kendi kendini git'ten gizler (projenin .gitignore dosyasına dokunulmaz)
 printf '# AI Olaf Team: bu klasörün tamamı yereldir, commit edilmez.\n*\n' > "$TARGET_DIR/.olaf/.gitignore"
 

@@ -59,6 +59,9 @@ jobs:
       - name: Pano, ortak bilgi, token bütçesi, istatistik (bash ve pwsh karşılaştırılır)
         run: bash scripts/olaf-features-test.sh
 
+      - name: Ajan kalite testi altyapısı (/olaf-eval; örnek çözüm 100, boş çıktı ≤20, gerileme, token)
+        run: bash evals/selftest.sh
+
       - name: olaf-doctor, VERSION ve CHANGELOG (bash ve pwsh karşılaştırılır)
         run: bash scripts/olaf-doctor-test.sh
 

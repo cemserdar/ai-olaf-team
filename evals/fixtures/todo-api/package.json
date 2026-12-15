@@ -1,0 +1,8 @@
+{
+  "name": "todo-api",
+  "version": "0.1.0",
+  "description": "Olaf kalite testleri için küçük todo uygulaması (Node, bağımlılıksız)",
+  "main": "src/server.js",
+  "scripts": { "start": "node src/server.js", "test": "node --test" },
+  "license": "MIT"
+}
