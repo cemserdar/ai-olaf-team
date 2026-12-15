@@ -441,6 +441,7 @@ Antigravity IDE ve VS Code içinde doğrudan kullanabileceğiniz hazır slash ko
 | **`/orchestrate-parallel`** | Bağımsız işleri izole Git Worktree alanlarında paralel çalıştırır, `@devops` ile test kapısından geçirip Squash Merge eder. | `@pm`, `@devops`, `@architect` ve atanan paralel ajanlar |
 | **`/context-handover`** | Her ajan çağrısını temiz context brief'i, dosya kapsamı kısıtı ve çıktı manifestosu ile yönetir; bağlam kirliliğini sıfırlar. Sohbet uzayınca oturum devri yazar ve yeni sohbet önerir. | `@pm` ve atanan tüm uzman ajanlar |
 | **`/olaf-compact`** | Hafıza dosyalarını boyut bütçesine indirir, biten görevleri arşive taşır. | `@pm` |
+| **`/olaf-eval [görev]`** | Ajanlara sabit görevler yaptırıp çıktı kalitesini ve token kullanımını ölçer, önceki çalıştırmayla karşılaştırır (bölüm 16). | `@pm`, `@backend`, `@security`, `@docs` ve ekip |
 
 ---
 
@@ -512,7 +513,7 @@ Mevcut hook'ların korunduğunu ve lint hatası anında commit'in durduğunu ken
 
 ```text
 ~/ai-olaf-team/
-├── evals/                          # Ajan çıktı kalitesi testleri (projelere kurulmaz; bkz. bölüm 16)
+├── evals/                          # Ajan çıktı kalitesi testleri (/olaf-eval; .olaf/evals/ olarak kurulur, bkz. bölüm 16)
 ├── base-agents/                    # 16 Uzman Ajanın Temel DNA Dosyaları (teknolojiden bağımsız)
 │   ├── 01-pm-agent.md              # Proje Yöneticisi & Takım Orkestra Şefi (@pm)
 │   ├── 02-architect-agent.md       # Baş Yazılım Mimarı (@architect)
@@ -886,7 +887,7 @@ Bir projede öğrenilen ve başka projelerde de geçerli olan dersler projenin d
 
 ## 🧪 16. AJAN ÇIKTI KALİTESİ TESTLERİ
 
-Kurulum testleri betiklerin çalıştığını gösterir; `evals/` ise ajanların ürettiği işin kalitesini ölçer. Dört sabit görev her seferinde aynı örnek projede (bağımlılıksız Node.js todo API) ajanlara yaptırılır, sonuç otomatik puanlanır ve token kullanımı kaydedilir:
+Ajanların ürettiği işin kalitesini ölçer. Sohbette `/olaf-eval` yazın: dört sabit görev, projenin içinde ayrı bir örnek projede (`.olaf/evals/work/`) **o an kullandığınız yapay zekâ ile** (Claude Code, Antigravity, Cursor, Codex...) yapılır, sonuç otomatik puanlanır ve bir önceki çalıştırmayla karşılaştırılır. API anahtarı gerekmez.
 
 | Görev | Kim | Ölçülen |
 | :--- | :--- | :--- |
@@ -895,13 +896,12 @@ Kurulum testleri betiklerin çalıştığını gösterir; `evals/` ise ajanları
 | Güvenlik incelemesi | `@security` | Söylenmeyen iki açık bulundu, kapatıldı ve raporlandı mı |
 | API dokümanı | `@docs` | Tüm uçlar ve durum kodları doğru mu, kod değişmeden kaldı mı |
 
-```bash
-evals/run-evals.sh --runs 3                     # Claude Code ile çalıştır (API anahtarı gerekir)
-evals/compare.sh evals/results/2.3.0.json evals/out/2.4.0-claude.json   # sürümler arası puan ve token farkı
-evals/selftest.sh                               # puanlamanın kendi testi (token harcamaz, CI'da koşar)
+```text
+/olaf-eval                     # tüm görevler; sonunda puan/token tablosu ve önceki çalıştırmayla fark
+/olaf-eval fix-overdue-bug     # tek görev
 ```
 
-Bir GitHub sürümü yayınlandığında `.github/workflows/evals.yml` görevleri otomatik çalıştırır ve önceki sürümle karşılaştırır (depoda `ANTHROPIC_API_KEY` sırrı gerekir). Bir görevde 10 puandan fazla düşüş kalite gerilemesi sayılır. Ayrıntı: [evals/README.md](evals/README.md)
+Bir görevde 10 puandan fazla düşüş `KALİTE DÜŞTÜ` olarak, %30'dan fazla token artışı uyarı olarak gösterilir. Claude Code'da token kendiliğinden ölçülür; diğer araçlarda araç bir sayı gösteriyorsa kaydedilir. Olaf güncellemesinden veya model değişikliğinden sonra çalıştırmanız önerilir. Ayrıntı: [evals/README.md](evals/README.md)
 
 ---
 

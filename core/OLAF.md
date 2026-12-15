@@ -23,6 +23,7 @@ Model katmanı ve kurulu ajanlar: `.olaf/agents.tsv` (small/medium/large). Alt a
 | Kullanıcıya soru sorma kararı, dosya/terminal aracı seçimi | `autonomy.md` |
 | Commit, stage, git işlemi | `git-isolation.md` |
 | Yeni projede teknoloji/mimari seçimi (`/stack`) | `stack-advisor.md` |
+| Ajan çıktı kalitesi testi (`/olaf-eval`) | `../workflows/olaf-eval.md` |
 
 ## Her zaman geçerli 4 kural
 1. `.olaf/` klasörü ve `.olaf/managed-paths` içindeki köprü dosyaları asla commit edilmez (`git-isolation.md`).

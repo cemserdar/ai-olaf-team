@@ -1,56 +1,107 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# AI OLAF TEAM - Kalite testi altyapısının kendi testi (API anahtarı gerekmez, CI'da koşar)
+# AI OLAF TEAM - Kalite testi altyapısının kendi testi (yapay zekâ çağırmaz, CI'da koşar)
 # ==============================================================================
-#  1. Örnek çözüm (reference) her görevde 100 almalı: kontroller doğru çözümü geçiriyor.
-#  2. Boş ajan (noop) her görevde en fazla 20 almalı: kontroller yapılmamış işe puan vermiyor.
-#  3. compare.sh düşüşü yakalamalı, düşüş yoksa geçmeli.
+# Olaf'ı geçici bir projeye kurar ve .olaf/evals/olaf-eval.sh'i kullanıcı gibi çalıştırır:
+#  1. Kurulum: görevler dağıtılıyor, örnek çözümler (reference/) dağıtılmıyor.
+#  2. Örnek çözüm (repo: evals/tasks/*/reference) her görevde 100 almalı.
+#  3. Hiçbir şey yapılmazsa her görev en fazla 20 almalı.
+#  4. report: önceki çalıştırmaya göre düşüşü yakalamalı (çıkış 1), düşüş yoksa 0.
+#  5. Token: Claude Code kayıtlarından ölçüm ve --tokens; proje hafızası geri alınıyor.
 # ==============================================================================
 set -eo pipefail
-EVAL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+EVAL_SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_DIR="$(cd "$EVAL_SRC/.." && pwd)"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 PASS=0; FAIL=0
 ok()  { PASS=$((PASS + 1)); echo "  ✓ $1"; }
 bad() { FAIL=$((FAIL + 1)); echo "  ✗ $1"; }
 
-echo "== 1. Örnek çözümler tam puan almalı =="
-bash "$EVAL_DIR/run-evals.sh" --agent reference --out "$TMP/ref.json" > "$TMP/ref.log" 2>&1 || { cat "$TMP/ref.log"; exit 1; }
-while IFS=$'\t' read -r id sc; do
-    [ "$sc" = 100 ] && ok "$id: $sc" || { bad "$id: $sc (100 bekleniyordu)"; grep -A20 "$id" "$TMP/ref.log" | grep "✗" || true; }
-done < <(jq -r '.tasks[] | [.id, .score] | @tsv' "$TMP/ref.json")
+export HOME="$TMP/home"; mkdir -p "$HOME"
+git config --global user.email "selftest@example.com"; git config --global user.name "selftest"
+P="$TMP/proje"; mkdir -p "$P"; cd "$P"; git init -q
+bash "$REPO_DIR/scripts/olaf-init.sh" --ide claude --stack none < /dev/null > "$TMP/init.log" 2>&1 || { cat "$TMP/init.log"; exit 1; }
+E=".olaf/evals/olaf-eval.sh"
+git status --porcelain > "$TMP/status0"
+TASKS=(); for d in "$EVAL_SRC"/tasks/*/; do TASKS+=("$(basename "$d")"); done
 
-echo "== 2. Boş çıktı puan almamalı =="
-bash "$EVAL_DIR/run-evals.sh" --agent noop --out "$TMP/noop.json" > "$TMP/noop.log" 2>&1 || { cat "$TMP/noop.log"; exit 1; }
-while IFS=$'\t' read -r id sc; do
-    [ "$sc" -le 20 ] && ok "$id: $sc" || bad "$id: $sc (en fazla 20 bekleniyordu)"
-done < <(jq -r '.tasks[] | [.id, .score] | @tsv' "$TMP/noop.json")
+echo "== 1. Kurulum =="
+[ -x "$E" ] && ok "olaf-eval.sh kuruldu" || bad "olaf-eval.sh yok"
+[ -f .olaf/workflows/olaf-eval.md ] && ok "/olaf-eval iş akışı" || bad "/olaf-eval iş akışı yok"
+[ -f .claude/skills/olaf-eval/SKILL.md ] && ok "Claude Code /olaf-eval komutu" || bad "Claude Code /olaf-eval komutu yok"
+n="$(find .olaf/evals -name reference -o -name 'reference.answer.md' | wc -l | tr -d ' ')"
+[ "$n" = 0 ] && ok "örnek çözümler dağıtılmadı" || bad "$n örnek çözüm dosyası projeye kopyalandı"
+[ "$(bash "$E" list | wc -l | tr -d ' ')" = "${#TASKS[@]}" ] && ok "list: ${#TASKS[@]} görev" || bad "list"
 
-echo "== 3. compare.sh =="
-jq '.version = "0.0.1" | .tasks |= map(.tokens.total = 1000) | .summary.tokens = 4000' "$TMP/ref.json" > "$TMP/old.json"
-jq '.version = "0.0.2" | .tasks |= map(.tokens.total = 1100) | .summary.tokens = 4400' "$TMP/ref.json" > "$TMP/same.json"
-jq '.version = "0.0.2" | .tasks[0].score = 80 | .summary.score = 95 | .tasks |= map(.tokens.total = 1000) | .summary.tokens = 4000' "$TMP/ref.json" > "$TMP/drop.json"
-jq '.version = "0.0.2" | .tasks |= map(.tokens.total = 2000) | .summary.tokens = 8000' "$TMP/ref.json" > "$TMP/tokens.json"
-bash "$EVAL_DIR/compare.sh" "$TMP/old.json" "$TMP/same.json" > /dev/null 2>&1 && ok "düşüş yok → 0" || bad "düşüş yokken başarısız oldu"
-if bash "$EVAL_DIR/compare.sh" "$TMP/old.json" "$TMP/drop.json" > /dev/null 2>&1; then bad "20 puanlık düşüşü yakalamadı"; else ok "20 puan düşüş → 1"; fi
-bash "$EVAL_DIR/compare.sh" "$TMP/old.json" "$TMP/tokens.json" > /dev/null 2>&1 && ok "token artışı yalnızca uyarı" || bad "token artışı varsayılan modda başarısız oldu"
-if bash "$EVAL_DIR/compare.sh" --strict-tokens "$TMP/old.json" "$TMP/tokens.json" > /dev/null 2>&1; then bad "--strict-tokens token artışını yakalamadı"; else ok "--strict-tokens → 1"; fi
-md="$(bash "$EVAL_DIR/compare.sh" --markdown "$TMP/old.json" "$TMP/drop.json" 2>/dev/null || true)"
-grep -q "kalite düştü" <<< "$md" && ok "Markdown tablosu" || bad "Markdown tablosu"
+solve() {   # $1 görev: örnek çözümü uygula
+    local t="$1" W=".olaf/evals/work/$1"
+    [ -d "$EVAL_SRC/tasks/$t/reference" ] && cp -R "$EVAL_SRC/tasks/$t/reference/." "$W/"
+    [ -f "$EVAL_SRC/tasks/$t/reference.answer.md" ] && cp "$EVAL_SRC/tasks/$t/reference.answer.md" ".olaf/evals/work/$t.answer.md"
+    return 0
+}
+score_of() { node -p "require('./.olaf/evals/results/' + require('fs').readFileSync('.olaf/evals/results/.current','utf8').trim() + '/$1.json').score"; }
 
-# 4. Token sayımı: modelUsage (alt ajanlar dahil) ve usage biçimleri
-mkdir -p "$TMP/agent"
-cat > "$TMP/agent/fake.sh" <<'EOS'
-#!/usr/bin/env bash
-cat > "$3" <<'J'
-{"type":"result","result":"tamam","num_turns":7,"total_cost_usd":0.42,
- "usage":{"input_tokens":1,"output_tokens":1},
- "modelUsage":{"claude-opus-5-5":{"inputTokens":100,"outputTokens":50,"cacheReadInputTokens":1000,"cacheCreationInputTokens":200},
-               "claude-sonnet-5-5":{"inputTokens":10,"outputTokens":5,"cacheReadInputTokens":300,"cacheCreationInputTokens":0}}}
-J
-EOS
-bash "$EVAL_DIR/run-evals.sh" --agent "$TMP/agent/fake.sh" --tasks api-docs --out "$TMP/fake.json" > /dev/null 2>&1
-[ "$(jq -r '.tasks[0].tokens.total' "$TMP/fake.json")" = 1665 ] && ok "token toplamı modelUsage'dan (1665)" || bad "token toplamı: $(jq -c '.tasks[0].tokens' "$TMP/fake.json")"
-[ "$(jq -r '.tasks[0].turns' "$TMP/fake.json")" = 7 ] && ok "tur sayısı" || bad "tur sayısı"
+echo "== 2. Örnek çözümler tam puan almalı =="
+first=true
+for t in "${TASKS[@]}"; do
+    if $first; then bash "$E" start "$t" --new --label "selftest / reference" > /dev/null; first=false; else bash "$E" start "$t" > /dev/null; fi
+    solve "$t"
+    bash "$E" score "$t" --tokens 1000 > "$TMP/score.log" 2>&1 || { cat "$TMP/score.log"; exit 1; }
+    sc="$(score_of "$t")"
+    [ "$sc" = 100 ] && ok "$t: $sc" || { bad "$t: $sc (100 bekleniyordu)"; cat "$TMP/score.log"; }
+done
+bash "$E" report > "$TMP/report1.log" 2>&1 && ok "report (ilk çalıştırma) 0 ile bitti" || { bad "report"; cat "$TMP/report1.log"; }
+sleep 1
+
+echo "== 3. Boş çıktı puan almamalı (ve gerileme yakalanmalı) =="
+first=true
+for t in "${TASKS[@]}"; do
+    if $first; then bash "$E" start "$t" --new --label "selftest / noop" > /dev/null; first=false; else bash "$E" start "$t" > /dev/null; fi
+    bash "$E" score "$t" --tokens 1500 > /dev/null 2>&1
+    sc="$(score_of "$t")"
+    [ "$sc" -le 20 ] && ok "$t: $sc" || bad "$t: $sc (en fazla 20 bekleniyordu)"
+done
+if bash "$E" report > "$TMP/report2.log" 2>&1; then bad "report düşüşü yakalamadı"; else
+    grep -q "KALİTE DÜŞTÜ" "$TMP/report2.log" && ok "report: kalite düşüşü → çıkış 1" || { bad "report çıktısı"; cat "$TMP/report2.log"; }
+fi
+grep -q "+50%" "$TMP/report2.log" && ok "report: token değişimi (+50%)" || bad "token değişimi gösterilmedi"
+[ "$(grep -c . .olaf/evals/results/history.tsv)" = 3 ] && ok "history: 2 çalıştırma" || bad "history.tsv"
+sleep 1
+
+echo "== 4. Düşüş yoksa report 0 =="
+t="${TASKS[0]}"
+bash "$E" start "$t" --new > /dev/null; solve "$t"; bash "$E" score "$t" > /dev/null 2>&1
+# Bu görev için önceki çalıştırma (noop) daha düşük: düşüş yok
+bash "$E" report > "$TMP/report3.log" 2>&1 && ok "report: yükselişte 0" || { bad "report yükselişte başarısız"; cat "$TMP/report3.log"; }
+
+echo "== 5. Token ölçümü ve hafıza geri alma =="
+t="fix-overdue-bug"
+bash "$E" start "$t" --new > /dev/null
+CD="$HOME/.claude/projects/$(printf '%s' "$P" | sed 's/[^A-Za-z0-9]/-/g')"
+mkdir -p "$CD/s1/subagents"
+ts="$(node -e 'console.log(new Date(Date.now()+500).toISOString())')"
+old="$(node -e 'console.log(new Date(Date.now()-86400000).toISOString())')"
+{
+    echo "{\"type\":\"assistant\",\"timestamp\":\"$old\",\"message\":{\"id\":\"m0\",\"usage\":{\"input_tokens\":999999}}}"
+    echo "{\"type\":\"assistant\",\"timestamp\":\"$ts\",\"message\":{\"id\":\"m1\",\"usage\":{\"input_tokens\":100,\"output_tokens\":50,\"cache_read_input_tokens\":1000,\"cache_creation_input_tokens\":200}}}"
+    echo "{\"type\":\"assistant\",\"timestamp\":\"$ts\",\"message\":{\"id\":\"m1\",\"usage\":{\"input_tokens\":100,\"output_tokens\":50,\"cache_read_input_tokens\":1000,\"cache_creation_input_tokens\":200}}}"
+} > "$CD/s1.jsonl"
+echo "{\"type\":\"assistant\",\"timestamp\":\"$ts\",\"message\":{\"id\":\"a1\",\"usage\":{\"input_tokens\":10,\"output_tokens\":5}}}" > "$CD/s1/subagents/agent-x.jsonl"
+echo "TEST SIRASINDA YAZILDI" >> .olaf/memory/active-sprint.md
+mkdir -p .olaf/outputs && echo x > .olaf/outputs/test-ciktisi.md
+sleep 1
+solve "$t"; bash "$E" score "$t" > /dev/null 2>&1
+tk="$(node -p "require('./.olaf/evals/results/' + require('fs').readFileSync('.olaf/evals/results/.current','utf8').trim() + '/$t.json').tokens")"
+[ "$tk" = 1365 ] && ok "Claude Code kayıtlarından token (ana + alt ajan, tekrarsız, aralık dışı hariç): $tk" || bad "token: $tk (1365 bekleniyordu)"
+! grep -q "TEST SIRASINDA" .olaf/memory/active-sprint.md && ok "proje hafızası geri alındı" || bad "hafıza geri alınmadı"
+[ ! -f .olaf/outputs/test-ciktisi.md ] && ok "outputs/ geri alındı" || bad "outputs/ geri alınmadı"
+
+echo "== 6. Güncelleme sonuçları korur =="
+bash "$REPO_DIR/scripts/olaf-init.sh" < /dev/null > "$TMP/init2.log" 2>&1 || { cat "$TMP/init2.log"; exit 1; }
+[ -f .olaf/evals/results/history.tsv ] && ok "olaf-init yeniden çalışınca sonuçlar kaldı" || bad "sonuçlar silindi"
+bash "$E" clean > /dev/null && [ ! -d .olaf/evals/work ] && ok "clean" || bad "clean"
+git status --porcelain > "$TMP/status1"
+diff -q "$TMP/status0" "$TMP/status1" > /dev/null && ok "projede iz yok (her şey .olaf/ içinde)" || { bad "projede iz kaldı"; diff "$TMP/status0" "$TMP/status1"; }
 
 echo ""
 echo "Sonuç: $PASS geçti, $FAIL kaldı"

@@ -21,6 +21,7 @@ Kullanıcıdan gelen yeni özellik, hata düzeltme, mimari değişiklik veya opt
    ```
    Eğer genel planlama gerekiyorsa tam dosya (`--full`) okunabilir.
 3. **Teknoloji seçimi:** `.olaf/config` içinde `stack=` boşsa ve projede kod yoksa (yeni proje), görevlere bölmeden önce `/stack` iş akışını uygula: teknoloji ve mimari önerisini kullanıcıya sun, onayını al, paketleri kur. Kullanıcı teknolojiyi zaten yazdıysa ("React ve Go ile") öneri yapma, `/stack <teknolojiler>` ile doğrudan kur.
+4. **Kalite testi:** `/pm` bir `/olaf-eval` görevi içinde çağrıldıysa 1. ve 3. maddeleri atla; proje kökü yerine görevin örnek proje klasöründe (`.olaf/evals/work/<görev>/`) çalış. Kullanıcı ajanların kalitesini ölçmek isterse veya Olaf yeni güncellendiyse `/olaf-eval` öner.
 
 ### ADIM 2: KULLANICI TALEBİNİN ANALİZİ VE SPRINT PLANI
 1. Kullanıcının talebini analiz et:

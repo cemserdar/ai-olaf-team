@@ -35,5 +35,6 @@ GEMINI.md
 *.suo
 *.user
 
-# Ajan kalite testi çıktıları (temel sonuçlar evals/results/ altında commit edilir)
-evals/out/
+# Ajan kalite testi çalışma kopyaları ve sonuçları (olaf-eval repoda denenirse)
+evals/work/
+evals/results/
