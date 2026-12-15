@@ -9,7 +9,7 @@
 
 ## ⚡ Tek Komutla Kurulum
 
-Projenizin klasöründe tek satır çalıştırın. Komut merkezi repoyu `~/ai-olaf-team` klasörüne indirir (varsa günceller), `olaf-init`, `olaf-update` ve `olaf-status` komutlarını kurar ve bir git projesinin içindeyseniz Olaf'ı o projeye kurar. Aynı satırı tekrar çalıştırmak her şeyi günceller.
+Projenizin klasöründe tek satır çalıştırın. Komut merkezi repoyu `~/ai-olaf-team` klasörüne indirir (varsa günceller), `olaf-init`, `olaf-update`, `olaf-status` ve `olaf-doctor` komutlarını kurar ve bir git projesinin içindeyseniz Olaf'ı o projeye kurar. Aynı satırı tekrar çalıştırmak her şeyi günceller.
 
 **Linux / macOS / Git Bash:**
 ```bash
@@ -43,6 +43,7 @@ Gereken tek şey `git`. Sadece komutları kurup projeye dokunmamak için bash'te
 | `olaf-update --pull` | Merkezi repoyu çeker ve projeyi kayıtlı seçimlerle günceller | [Güncelleme](#4-ad%C4%B1m-halihaz%C4%B1rda-olaf-kullanan-projeleri-g%C3%BCncelleme-olaf-update) |
 | `olaf-update --add legal` / `--remove realtime` | Ajan ekler veya çıkarır (hafıza silinmez) | [Profiller](#-profiller-yaln%C4%B1zca-gereken-ajanlar%C4%B1-kurun) |
 | `olaf-status` | Sürüm, güncelleme var mı, profil, ajanların modelleri, elle değişen dosyalar | [Güncelleme](#4-ad%C4%B1m-halihaz%C4%B1rda-olaf-kullanan-projeleri-g%C3%BCncelleme-olaf-update) |
+| `olaf-doctor` / `olaf-doctor --fix` | Kurulumu denetler (eksik dosya, hatalı config, kayıp köprü, git koruması, bozuk komutlar) ve onarır | [Sorun giderme](#-sorun-giderme-olaf-doctor) |
 | `olaf-init --stack python,vue` | Teknolojiyi elle seç (varsayılan: projeden otomatik bulur); ajanlara yalnızca bu teknolojilerin kuralları kurulur | [Teknoloji](#-teknoloji-her-dil-ve-frameworkle-%C3%A7al%C4%B1%C5%9F%C4%B1r) |
 | `/stack [proje tarifi]` | Yeni projede teknoloji ve mimari önerir, altında mimarinin avantajlarını yazar; onayla kurar | [Teknoloji](#-teknoloji-her-dil-ve-frameworkle-%C3%A7al%C4%B1%C5%9F%C4%B1r) |
 | `olaf-init --models` | Model seçici: önce orkestratör (@pm), sonra diğer ajanlar, istersen ajan ajan | [Model seçimi](#-model-se%C3%A7imi) |
@@ -207,13 +208,36 @@ olaf-update --pull   # merkezi repoyu çek (git pull --ff-only) ve projeyi günc
 olaf-update          # yalnızca projeyi merkezi repodaki mevcut sürüme eşitle
 ```
 
-Merkezi reponun sürümü `VERSION` dosyasındadır; her projeye kurulan sürüm `.olaf/version` dosyasına yazılır. `olaf-update`, `.olaf/config` içindeki seçimlerinizi (IDE köprüleri, profil, ajanlar, model seçimleri) aynen kullanır.
+Merkezi reponun sürümü `VERSION` dosyasındadır; her projeye kurulan sürüm `.olaf/version` dosyasına yazılır. Her sürümde neyin değiştiği [CHANGELOG.md](CHANGELOG.md) dosyasında ve [GitHub Releases](https://github.com/cemserdar/ai-olaf-team/releases) sayfasında (`vX.Y.Z` etiketleriyle) yazar; belirli bir sürüme sabitlemek için merkezi repoda `git checkout v2.4.0` kullanabilirsiniz. `olaf-update`, `.olaf/config` içindeki seçimlerinizi (IDE köprüleri, profil, ajanlar, model seçimleri) aynen kullanır.
 
 **🛡️ Akıllı ve Güvenli Güncelleme Garantisi:**
 - ✅ **Yenilenenler:** `.olaf/OLAF.md` (ana protokol), `.olaf/base-agents/` (Ajan çekirdek DNA'ları), `.olaf/workflows/` (Tüm slash iş akışları) ve seçtiğiniz IDE köprüleri son sürüme yükseltilir.
 - 🧹 **Eski sürümden geçiş:** Eski sürümün proje köküne dağıttığı `GEMINI.md`, `.cursorrules`, `.clinerules`, `.idx/`, `.gemini/`, `.github/copilot-instructions.md`, `.agent/workflows/` kopyaları ve projenin `.gitignore` dosyasına eklenen Olaf bloğu otomatik temizlenir. Yalnızca Olaf'ın oluşturduğu dosyalar silinir; sizin kendi dosyalarınıza dokunulmaz.
 - 💾 **Elle yaptığınız değişiklikler kaybolmaz:** Kurulumda her Olaf dosyasının özeti `.olaf/manifest.sha256` dosyasına yazılır. Bir ajan DNA'sını veya iş akışını elle değiştirdiyseniz `olaf-update` onu üzerine yazmadan önce `.olaf/custom/backup/<tarih>/` altına yedekler ve sizi uyarır. Kalıcı ekler için ajan dosyasını değil `.olaf/custom/<ajan>.md` dosyasını kullanın (ör. `.olaf/custom/backend.md`); ajan çağrılınca bu dosya da okunur ve güncelleme ona hiç dokunmaz.
 - 🔒 **Kesinlikle Korunanlar:** Projenizin o ana kadar edindiği özel dinamik hafıza (`.olaf/learned-skills/`), aktif sprint panonuz (`.olaf/memory/active-sprint.md`) ve projenizin mimari beyni (`.olaf/memory/project-brain.md`) **asla ezilmez, silinmez veya sıfırlanmaz.** Projenizin geçmiş tecrübesi korunurken ekibin mesleki bilgisi güncellenir!
+
+### 🩺 Sorun Giderme (`olaf-doctor`)
+
+Bir şey ters gidiyorsa (komut bulunamıyor, ajan dosyası silinmiş, `.olaf/config` elle bozulmuş, `AGENTS.md` kaybolmuş) önce doktoru çalıştırın:
+
+```bash
+olaf-doctor          # yalnızca denetler, hiçbir dosyayı değiştirmez
+olaf-doctor --fix    # onarılabilenleri onarır ve sonucu yeniden denetler
+```
+
+Her satır `[ OK  ]`, `[UYARI]` veya `[HATA ]` ile başlar. Hata yoksa çıkış kodu 0, varsa 1'dir; betiklerde ve CI'da da kullanılabilir.
+
+| Denetim | `--fix` ne yapar? |
+|---|---|
+| Merkezi repo, `AI_OLAF_TEAM_DIR`, git, jq | Bilgi verir (elle kurulur) |
+| `~/.local/bin` komutları eksik veya taşınmış bir repoyu gösteriyor | Komutları yeniden kurar |
+| `.olaf/config`: bilinmeyen ide/profil/ajan, bilinmeyen ajan için `model.*`, geçersiz `stack.mode`, `budget.limit`, `budget.warn`, tekrarlanan anahtar | Eskisini `.olaf/custom/backup/<tarih>-doctor/config` olarak yedekler, hatalı satırları ayıklar |
+| `.olaf/config` tamamen silinmiş | Kurulu ajanlardan ve köprülerden yeniden oluşturur |
+| Eksik Olaf dosyası, hafıza dosyası, IDE köprüsü, `.git/info/exclude` bloğu, pre-commit kancası, bütçe kancası | Kayıtlı seçimlerle `olaf-init` çalıştırır (hafıza ve `.olaf/custom` korunur) |
+| Git takibine girmiş `.olaf` dosyaları | Takipten çıkarır (ardından commit edin) |
+| Yarım kalmış görev panosu kilidi, `*.olaf-tmp` dosyaları | Siler |
+| Elle değiştirilmiş Olaf dosyaları, sürüm farkı | Bilgi verir (`olaf-update` yedekleyip yeniler) |
+| `.claude/settings.local.json` geçersiz JSON | Bilgi verir; kendi dosyanıza dokunmaz |
 
 ### 📦 Projede Ne Oluşur? (Tek Klasör Kurulumu)
 
@@ -532,6 +556,7 @@ Mevcut hook'ların korunduğunu ve lint hatası anında commit'in durduğunu ken
 │   ├── 15-legal-agent.md           # Bilişim Hukuku ve Lisans Denetçisi (@legal)
 │   └── 16-reporter-agent.md        # Kıdemli Teknik Raporlama Uzmanı (@reporter)
 ├── VERSION                         # Olaf sürümü (olaf-status / olaf-update karşılaştırır)
+├── CHANGELOG.md                    # Sürüm notları (her sürüm GitHub Releases'ta da yayınlanır)
 ├── core/
 │   ├── OLAF.md                     # Ana orkestrasyon protokolü (projede .olaf/OLAF.md olur)
 │   ├── agents.tsv                  # Ajan kataloğu: etiket, rol, kısa açıklama, model katmanı (tek kaynak)
@@ -567,6 +592,8 @@ Mevcut hook'ların korunduğunu ve lint hatası anında commit'in durduğunu ken
 │   ├── olaf-init.cmd               # Windows: CMD / Terminal başlatıcısı (Bypass korumalı)
 │   ├── olaf-update.sh / .ps1       # Projeyi kayıtlı seçimlerle güncelle (--pull ile merkezi repoyu da çeker)
 │   ├── olaf-status.sh / .ps1       # Kurulum durumu: sürüm, profil, ajanların modelleri, elle değişen dosyalar
+│   ├── olaf-doctor.sh / .ps1       # Kurulum doktoru: sorunları bulur, --fix ile onarır
+│   ├── olaf-doctor-test.sh         # Doktor testleri (kurulumu bozar, onarımı doğrular; VERSION/CHANGELOG uyumu)
 │   ├── olaf-install-test.sh        # Kurulum testleri (pwsh varsa bash ve PowerShell çıktılarını karşılaştırır)
 │   ├── olaf-board.sh / .ps1        # Ortak görev panosu: next, claim, done, handoff, block, add, list
 │   ├── olaf-budget.sh / .ps1       # Oturum token bütçesi ve Claude Code kancaları (uyarı, otomatik devir)

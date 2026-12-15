@@ -62,6 +62,12 @@ jobs:
       - name: Ajan kalite testi altyapısı (/olaf-eval; örnek çözüm 100, boş çıktı ≤20, gerileme, token)
         run: bash evals/selftest.sh
 
+      - name: olaf-doctor, VERSION ve CHANGELOG (bash ve pwsh karşılaştırılır)
+        run: bash scripts/olaf-doctor-test.sh
+
+      - name: Sürüm notları (release.sh, kuru çalıştırma)
+        run: bash .github/ci/release.sh --dry-run
+
       - name: Tek komutla kurulum (install.sh, bu commit'ten)
         run: |
           set -e
@@ -99,6 +105,10 @@ jobs:
       - name: Pano, ortak bilgi, token bütçesi, istatistik (Windows PowerShell 5.1)
         shell: powershell
         run: ./.github/ci/smoke-features.ps1 -Exe powershell
+
+      - name: olaf-doctor (Windows PowerShell 5.1)
+        shell: powershell
+        run: ./.github/ci/smoke-doctor.ps1 -Exe powershell
 
       - name: Tek komutla kurulum (install.ps1, Windows PowerShell 5.1 + iex)
         shell: powershell

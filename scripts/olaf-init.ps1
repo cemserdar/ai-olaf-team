@@ -976,7 +976,7 @@ foreach ($wf in $centralWorkflows) {
 # Worktree, hafıza sorgu ve commit koruma betikleri: .olaf/scripts/
 $olafScriptsDir = Join-Path $olafDir "scripts"
 New-Item -ItemType Directory -Force -Path $olafScriptsDir | Out-Null
-foreach ($s in @("olaf-worktree.ps1", "olaf-worktree.sh", "olaf-query-memory.ps1", "olaf-query-memory.sh", "olaf-token-report.ps1", "olaf-token-report.sh", "olaf-status.ps1", "olaf-status.sh", "olaf-pre-commit-guard.sh",
+foreach ($s in @("olaf-worktree.ps1", "olaf-worktree.sh", "olaf-query-memory.ps1", "olaf-query-memory.sh", "olaf-token-report.ps1", "olaf-token-report.sh", "olaf-status.ps1", "olaf-status.sh", "olaf-doctor.ps1", "olaf-doctor.sh", "olaf-pre-commit-guard.sh",
                   "olaf-board.sh", "olaf-board.ps1", "olaf-budget.sh", "olaf-budget.ps1", "olaf-knowledge.sh", "olaf-knowledge.ps1", "olaf-stats.sh", "olaf-stats.ps1")) {
     $src = Join-Path $olafCentralDir "scripts\$s"
     if (Test-Path -LiteralPath $src) {
@@ -1503,7 +1503,7 @@ if (Test-Path -LiteralPath $gitDir -PathType Container) {
             $untrackArgs = @(".olaf") + @($managedPaths)
             $trackedOlaf = git -C "$targetDir" ls-files -- @untrackArgs 2>$null
             if ($trackedOlaf) {
-                git -C "$targetDir" rm --cached -r --quiet -- @untrackArgs 2>$null | Out-Null
+                git -C "$targetDir" rm --cached -r --quiet --ignore-unmatch -- @untrackArgs 2>$null | Out-Null
                 Write-Host "$cGreen✓ Daha önce git takibine girmiş Olaf dosyaları takipten çıkarıldı.$cReset"
             }
         }
