@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  syntax:
+    name: Sözdizimi (bash + PowerShell)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: bash -n
+        run: |
+          set -e
+          for f in $(git ls-files '*.sh'); do
+            bash -n "$f"
+            echo "ok  $f"
+          done
+
+      - name: ShellCheck (yalnızca hata seviyesi)
+        run: shellcheck -S error $(git ls-files '*.sh')
+
+      - name: PowerShell ayrıştırıcı
+        shell: pwsh
+        run: ./.github/ci/check-ps-syntax.ps1
+
+  linux:
+    name: Linux - testler ve olaf-init smoke
+    needs: syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Hafıza testleri (olaf-memory-test.sh)
+        run: bash scripts/olaf-memory-test.sh
+
+      - name: olaf-init.sh smoke testi
+        run: |
+          git config --global user.email "ci@example.com"
+          git config --global user.name "CI"
+          bash .github/ci/smoke-olaf-init.sh
+
+  windows:
+    name: Windows - testler ve olaf-init smoke
+    needs: syntax
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Hafıza testleri (olaf-memory-test.ps1)
+        shell: pwsh
+        run: ./scripts/olaf-memory-test.ps1
+
+      - name: olaf-init smoke (olaf-init.cmd üzerinden)
+        shell: pwsh
+        run: ./.github/ci/smoke-olaf-init.ps1 -Runner cmd
+
+      - name: olaf-init smoke (Windows PowerShell 5.1)
+        shell: pwsh
+        run: ./.github/ci/smoke-olaf-init.ps1 -Runner powershell
