@@ -1347,7 +1347,7 @@ if (Test-Path -LiteralPath $gitDir -PathType Container) {
         $preCommitGuard = @'
 # >>> AI OLAF TEAM PRE-COMMIT GUARD >>>
 if [ -f ".olaf/scripts/olaf-pre-commit-guard.sh" ]; then
-    bash ".olaf/scripts/olaf-pre-commit-guard.sh" || true
+    bash ".olaf/scripts/olaf-pre-commit-guard.sh" || exit 1
 fi
 # <<< AI OLAF TEAM PRE-COMMIT GUARD <<<
 '@
@@ -1363,20 +1363,17 @@ if [ -f ".olaf/memory/project-brain.md" ]; then
     LAST_MSG=$(git log -1 --format="%s" 2>/dev/null)
     LAST_DATE=$(git log -1 --format="%cd" --date=format:'%Y-%m-%d %H:%M:%S' 2>/dev/null)
 
-    sed -e "s/Son Commit ID:.*/Son Commit ID: $LAST_HASH/g" \
-        -e "s/Son Commit Mesajı:.*/Son Commit Mesajı: $LAST_MSG/g" \
-        -e "s/Son Değişiklik Tarihi:.*/Son Değişiklik Tarihi: $LAST_DATE/g" \
-        .olaf/memory/project-brain.md > .olaf/memory/project-brain.tmp 2>/dev/null && \
+    # awk + ENVIRON: commit mesajındaki / & \ gibi karakterler bozmaz
+    OLAF_H="$LAST_HASH" OLAF_M="$LAST_MSG" OLAF_D="$LAST_DATE" awk '
+        function put(k, v) { i = index($0, k); if (i) $0 = substr($0, 1, i - 1) k " " v }
+        { put("Son Commit ID:", ENVIRON["OLAF_H"]); put("Son Commit Mesajı:", ENVIRON["OLAF_M"]); put("Son Değişiklik Tarihi:", ENVIRON["OLAF_D"]); print }
+    ' .olaf/memory/project-brain.md > .olaf/memory/project-brain.tmp 2>/dev/null && \
         mv .olaf/memory/project-brain.tmp .olaf/memory/project-brain.md 2>/dev/null || true
 fi
 # <<< AI OLAF TEAM POST-COMMIT SYNC <<<
 '@
-        if ((Test-Path -LiteralPath $postCommitFile) -and (Read-TextFile $postCommitFile).Contains("AI OLAF TEAM POST-COMMIT SYNC")) {
-            Write-Host "$cGreen✓ post-commit kancası zaten mevcut.$cReset"
-        } else {
-            Set-HookBlock $postCommitFile "AI OLAF TEAM POST-COMMIT SYNC" $postCommitSync
-            Write-Host "$cGreen✓ post-commit kancası oluşturuldu.$cReset"
-        }
+        Set-HookBlock $postCommitFile "AI OLAF TEAM POST-COMMIT SYNC" $postCommitSync
+        Write-Host "$cGreen✓ post-commit kancası hazır.$cReset"
     } catch {
         # Hook yazılamazsa süreci durdurma
     }

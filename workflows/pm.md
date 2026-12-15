@@ -89,8 +89,8 @@ Kulvarlardaki işler tamamlandığında entegrasyon ve denetim adımları devrey
 3. `.olaf/memory/project-brain.md` dosyasındaki teknoloji, entity veya endpoint listesi güncellendi mi?
 4. `.olaf/memory/active-sprint.md` içindeki görevlerin durumu "Tamamlandı" olarak işaretlendi mi? (`olaf-board.sh done TASK-XX`)
 5. Başka projelerde de işe yarayacak bir ders çıktıysa `olaf-knowledge.sh add` veya `promote` ile ortak bilgiye yazıldı mı?
-5. Sprint kapanıyorsa `/olaf-compact` çalıştırıldı mı? (Biten görevler arşive taşınır, hafıza dosyaları bütçeye iner.)
-6. Sohbet uzadıysa `/context-handover` ile oturum devri yazılıp kullanıcıya yeni sohbet önerildi mi?
+6. Sprint kapanıyorsa `/olaf-compact` çalıştırıldı mı? (Biten görevler arşive taşınır, hafıza dosyaları bütçeye iner.)
+7. Sohbet uzadıysa `/context-handover` ile oturum devri yazılıp kullanıcıya yeni sohbet önerildi mi?
 
 ### ADIM 5: KULLANICIYA YÖNETİCİ ÖZETİ RAPORU SUNMA
 Kullanıcıya son derece profesyonel, maddeler halinde Türkçe bir teslimat özeti sun:
