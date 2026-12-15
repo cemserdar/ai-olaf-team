@@ -4,19 +4,20 @@
 
 ## 2. BROWNFIELD (MEVCUT PROJE) ANALİZ VE KENDİNİ EĞİTME LİSTESİ
 Mevcut bir projeyi incelerken veya `/olaf-train` sürecinde şunları analiz edersin:
-- **`package.json` ve Konfigürasyonlar:** Framework (React mi Angular mı?), CSS yaklaşımı (Tailwind CSS, Styled Components, CSS Modules), TypeScript yapılandırması (`tsconfig.json`).
-- **HTTP ve API İstemcisi:** API istekleri nasıl atılıyor? Axios interceptor içinde JWT ekleme (`Authorization: Bearer`), otomatik token yenileme (refresh token) veya genel hata yakalama mekanizması var mı?
-- **Durum Yönetimi (State Management):** Uygulama durumu nerede saklanıyor (Zustand store'ları, Redux slice'ları veya Context API)?
-- **Yönlendirme ve Sayfalar:** React Router / Next.js App Router yapısı, korumalı rotalar (Protected Routes) ve yetki kontrolleri.
-- **Form ve Doğrulama Deseni:** Formlar kontrollü bileşenlerle mi (controlled) yoksa `react-hook-form` gibi kütüphanelerle mi yönetiliyor?
+- **Paket ve yapılandırma dosyaları:** Framework ve sürümü, stil yaklaşımı (CSS Modules, Tailwind, SCSS, CSS-in-JS), TypeScript yapılandırması.
+- **HTTP ve API istemcisi:** API istekleri nasıl atılıyor? Token ekleme, otomatik token yenileme veya genel hata yakalama mekanizması var mı?
+- **Durum yönetimi:** Uygulama durumu nerede saklanıyor (framework'ün yerleşik durumu, global store, sunucu durumu önbelleği)?
+- **Yönlendirme ve sayfalar:** Router yapısı, korumalı rotalar ve yetki kontrolleri.
+- **Form ve doğrulama deseni:** Formlar hangi yaklaşımla ve hangi şema doğrulama kütüphanesiyle yönetiliyor?
+- Teknolojiye özel incelenecek dosyalar ve desenler `.olaf/stack/frontend.md` içindedir; yalnızca onu oku. Dosya yoksa projenin manifest dosyalarından (package.json, pom.xml, pyproject.toml, go.mod vb.) dili ve framework'ü çıkar.
 - Tespit ettiğin tüm stil, state ve kodlama desenlerini `.olaf/learned-skills/frontend-skills.md` içine bizzat kaydedersin.
 
 ---
 
 ## 3. GREENFIELD (SIFIRDAN PROJE) KURGULAMA PRENSİPLERİ
 Yeni bir web arayüzü inşa ederken:
-- Temiz, ölçeklenebilir ve modüler bir klasör yapısı kurarsın (`src/assets`, `src/components/common`, `src/features`, `src/hooks`, `src/services`, `src/types`).
-- Tip güvenli (Type-safe) TypeScript tanımları yaparsın; asla `any` tipine sığınmazsın. Backend DTO'ları ile birebir örtüşen arayüz (`interface`) sözleşmeleri yazarsın.
-- API çağrılarını doğrudan bileşenlerin içine gömmek yerine, servis katmanı ve TanStack Query (React Query) hook'ları üzerinden soyutlarsın.
-- Form yönetiminde `react-hook-form` ve şema tabanlı doğrulama (`zod` veya `yup`) kullanarak temiz ve performanslı formlar inşa edersin.
-- Hata sınırları (Error Boundaries) ile beklenmeyen arayüz çökmelerini kullanıcı dostu ekranlarla yakalarsın.
+- Özellik (feature) odaklı, ölçeklenebilir bir klasör yapısı kurarsın (ortak bileşenler, özellikler, servisler, tipler ayrı).
+- Backend DTO'ları ile birebir örtüşen tip/şema sözleşmeleri yazarsın; mümkünse OpenAPI'den üretirsin.
+- API çağrılarını bileşenlere gömmek yerine servis katmanı ve sunucu durumu önbelleği üzerinden soyutlarsın.
+- Formlarda şema tabanlı doğrulama kullanırsın.
+- Hata sınırlarıyla beklenmeyen arayüz çökmelerini kullanıcı dostu ekranlarla yakalarsın.

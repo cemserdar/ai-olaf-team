@@ -119,6 +119,16 @@ if (Test-Path -LiteralPath $tsvFile) {
     Write-Host "Ajanlar      : $n ajan dosyası (profil bilgisi yok)"
 }
 
+# --- Teknoloji paketleri
+$stackCsv = Get-Kv (Join-Path $o "config") "stack"
+$stackMode = Get-Kv (Join-Path $o "config") "stack.mode"
+if (-not $stackMode) { $stackMode = "auto" }
+if ($stackCsv) {
+    Write-Host "Teknoloji    : $($stackCsv -replace ',', ', ') ($stackMode)"
+} else {
+    Write-Host "Teknoloji    : henüz seçilmedi (sohbette /stack veya olaf-init --stack <liste>)"
+}
+
 # --- Köprüler
 $ide = Get-Kv (Join-Path $o "config") "ide"
 if (-not $ide) { $ide = "agents" }

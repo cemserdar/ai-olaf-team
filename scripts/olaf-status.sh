@@ -98,6 +98,15 @@ else
     echo "Ajanlar      : $(find "$O/base-agents" -maxdepth 1 -name '*-agent.md' 2>/dev/null | wc -l | tr -d ' ') ajan dosyası (profil bilgisi yok)"
 fi
 
+# --- Teknoloji paketleri
+STACK="$(kv "$O/config" stack)"
+STACK_MODE="$(kv "$O/config" stack.mode)"
+if [[ -n "$STACK" ]]; then
+    echo "Teknoloji    : ${STACK//,/, } (${STACK_MODE:-auto})"
+else
+    echo "Teknoloji    : henüz seçilmedi (sohbette /stack veya olaf-init --stack <liste>)"
+fi
+
 # --- Köprüler
 IDE="$(kv "$O/config" ide)"
 BRIDGES=""

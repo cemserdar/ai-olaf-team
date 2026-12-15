@@ -6,7 +6,7 @@ architect	02	large	Baş Yazılım Mimarı	Mimari tasarım, katman ve modül kara
 ba	03	medium	İş Analisti & Product Owner	İsterleri netleştirmek, kullanıcı hikayesi ve kabul kriteri yazmak için.
 backend	04	medium	Kıdemli Backend Uzmanı	API, servis ve iş mantığı kodu yazmak veya düzeltmek için.
 db	05	medium	Veritabanı ve ORM Uzmanı	Şema, migration, sorgu ve ORM işleri için.
-realtime	06	medium	Gerçek Zamanlı Sistemler ve Worker Uzmanı	WebSocket/SignalR, kuyruk, arka plan işçisi ve zamanlanmış işler için.
+realtime	06	medium	Gerçek Zamanlı Sistemler ve Worker Uzmanı	WebSocket/SSE, kuyruk, arka plan işçisi ve zamanlanmış işler için.
 frontend	07	medium	Kıdemli Web Frontend Uzmanı	Web arayüzü, bileşen ve durum yönetimi kodu için.
 mobile	08	medium	Cross-Platform Mobil Uzmanı	Android, iOS, Flutter veya React Native kodu için.
 uiux	09	medium	UI/UX Tasarım ve Ergonomi Uzmanı	Ekran tasarımı, kullanılabilirlik ve erişilebilirlik kararları için.

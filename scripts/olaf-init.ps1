@@ -21,6 +21,7 @@ param(
     [string]$Remove = "",
     [string]$Model = "",
     [switch]$Models,
+    [string]$Stack = "",
     [Parameter(ValueFromRemainingArguments = $true)]
     [string[]]$RemainingArgs
 )
@@ -50,6 +51,14 @@ function Show-OlafHelp {
     Write-Host "                         orchestrator (= pm): /pm ve @pm; default: diğer tüm ajanlar; <ajan>: yalnızca o ajan"
     Write-Host "                         Değer: small | medium | large | inherit | gerçek model adı (ör. claude-opus-5-5, gemini-3-pro-preview)"
     Write-Host "                         Boş değer ayarı siler (ör. --model default=)"
+    Write-Host ""
+    Write-Host "Teknoloji (.olaf/config içine kaydedilir):"
+    Write-Host "--stack auto             Projedeki teknolojileri otomatik bul (varsayılan; her güncellemede yeniden bakar)"
+    Write-Host "--stack python,vue       Teknolojileri kendin seç; yalnızca bu paketlerin kuralları kurulur"
+    Write-Host "--stack none             Teknoloji paketi kurma (ajanlar genel kurallarla çalışır)"
+    Write-Host "                         Paketler: dotnet java node python go php ruby rust react angular vue svelte"
+    Write-Host "                                   flutter react-native android ios (listede olmayan ad da yazılabilir)"
+    Write-Host "                         Yeni projede öneri için sohbette: /stack"
 }
 
 # GNU tarzı argümanları da destekle (olaf-init.cmd / bash ile aynı kullanım)
@@ -71,6 +80,8 @@ if ($RemainingArgs) {
             '^--model$' { $Model = if ($Model) { "$Model,$next" } else { $next }; $i++; continue }
             '^--model=' { $v = $a.Substring(8); $Model = if ($Model) { "$Model,$v" } else { $v }; continue }
             '^--models$' { $Models = [switch]$true; continue }
+            '^--stack$' { $Stack = $next; $i++; continue }
+            '^--stack=' { $Stack = $a.Substring(8); continue }
             '^(--help|-h)$' { Show-OlafHelp; exit 0 }
             default { Write-Host "Bilinmeyen argüman: $a (yardım için --help)"; exit 1 }
         }
@@ -766,6 +777,163 @@ $codeFence
     Write-Host "$cGreen✓ Proje Beyni (project-brain.md) mevcut, mimari hafıza korundu.$cReset"
 }
 
+# 6b. TEKNOLOJİ PAKETLERİ (stacks/): tespit veya --stack ile seçim
+# Kimlikler stacks/stacks.tsv içindedir. Her paketin yalnızca ajanlara ait bölümleri
+# .olaf/stack/<ajan>.md dosyalarına yazılır; ajan yalnızca kendi dosyasını okur (az token).
+$stacksDir = Join-Path $olafCentralDir "stacks"
+$stkCatalog = New-Object System.Collections.Generic.List[object]
+foreach ($line in (Read-Lines (Join-Path $stacksDir "stacks.tsv"))) {
+    if (-not $line -or $line.StartsWith("#")) { continue }
+    $f = $line.Split("`t")
+    $stkCatalog.Add([pscustomobject]@{ Id = $f[0]; Area = $f[1]; Name = $f[2] })
+}
+$stkIds = @($stkCatalog | ForEach-Object { $_.Id })
+function Get-StackName([string]$id) {
+    foreach ($s in $stkCatalog) { if ($s.Id -ceq $id) { return $s.Name } }
+    return ""
+}
+# Yaygın adları paket kimliğine çevirir (ör. spring → java, nextjs → react)
+function Get-StackAlias([string]$name) {
+    switch -CaseSensitive ($name) {
+        { @(".net", "net", "csharp", "c#", "aspnet", "asp.net", "aspnetcore") -ccontains $_ } { return "dotnet" }
+        { @("spring", "springboot", "spring-boot", "jvm") -ccontains $_ } { return "java" }
+        { @("nodejs", "node.js", "express", "nestjs", "nest", "fastify") -ccontains $_ } { return "node" }
+        { @("django", "fastapi", "flask", "py") -ccontains $_ } { return "python" }
+        { @("golang") -ccontains $_ } { return "go" }
+        { @("laravel", "symfony") -ccontains $_ } { return "php" }
+        { @("rails", "ror") -ccontains $_ } { return "ruby" }
+        { @("next", "nextjs", "next.js") -ccontains $_ } { return "react" }
+        { @("nuxt", "nuxtjs", "vuejs", "vue.js") -ccontains $_ } { return "vue" }
+        { @("sveltekit") -ccontains $_ } { return "svelte" }
+        { @("rn", "expo", "reactnative", "react_native") -ccontains $_ } { return "react-native" }
+        { @("compose", "jetpack-compose") -ccontains $_ } { return "android" }
+        { @("swift", "swiftui") -ccontains $_ } { return "ios" }
+        { @("dart") -ccontains $_ } { return "flutter" }
+    }
+    return $name
+}
+function Test-StackManifestName([string]$n) {
+    foreach ($p in @("*.csproj", "*.fsproj", "*.sln", "pom.xml", "build.gradle", "build.gradle.kts", "package.json", "pyproject.toml",
+                     "requirements*.txt", "Pipfile", "setup.py", "manage.py", "go.mod", "Cargo.toml", "composer.json", "Gemfile",
+                     "pubspec.yaml", "project.pbxproj", "Package.swift")) {
+        if ($n -clike $p) { return $true }
+    }
+    return $false
+}
+# Projenin kök ve 3 alt klasör derinliğindeki manifest dosyalarından teknolojileri bulur
+function Get-DetectedStacks {
+    $prune = @("node_modules", ".git", ".olaf", "vendor", "dist", "build", "bin", "obj", "Pods", ".venv", "venv", ".dart_tool", ".gradle", "target")
+    $has = New-Object System.Collections.Generic.List[string]
+    $queue = New-Object System.Collections.Generic.Queue[object]
+    $queue.Enqueue(@($targetDir, 0))
+    while ($queue.Count -gt 0) {
+        $item = $queue.Dequeue()
+        foreach ($e in @(Get-ChildItem -LiteralPath $item[0] -Force -ErrorAction SilentlyContinue)) {
+            if ($e.PSIsContainer) {
+                if ($item[1] -lt 3 -and ($prune -cnotcontains $e.Name)) { $queue.Enqueue(@($e.FullName, ($item[1] + 1))) }
+                continue
+            }
+            $n = $e.Name
+            if (-not (Test-StackManifestName $n)) { continue }
+            $c = ""
+            if (@("build.gradle", "build.gradle.kts", "package.json", "pubspec.yaml") -ccontains $n) {
+                try { $c = [System.IO.File]::ReadAllText($e.FullName, [System.Text.Encoding]::UTF8) } catch { $c = "" }
+            }
+            $add = @()
+            if ($n -clike "*.csproj" -or $n -clike "*.fsproj" -or $n -clike "*.sln") { $add += "dotnet" }
+            elseif ($n -ceq "pom.xml") { $add += "java" }
+            elseif ($n -ceq "build.gradle" -or $n -ceq "build.gradle.kts") {
+                if ($c.Contains("springframework") -or $c.Contains("io.ktor") -or $c.Contains("quarkus") -or $c.Contains("micronaut")) { $add += "java" }
+                if ($c.Contains("com.android")) { $add += "android-gradle" }
+            }
+            elseif ($n -ceq "package.json") {
+                $front = $false
+                if ($c.Contains('"react-native"') -or $c.Contains('"expo"')) { $add += "react-native"; $front = $true }
+                elseif ($c.Contains('"react"')) { $add += "react"; $front = $true }
+                if ($c.Contains('"@angular/core"')) { $add += "angular"; $front = $true }
+                if ($c.Contains('"vue"') -or $c.Contains('"nuxt"')) { $add += "vue"; $front = $true }
+                if ($c.Contains('"svelte"') -or $c.Contains('"@sveltejs/kit"')) { $add += "svelte"; $front = $true }
+                $backendDeps = @('"express"', '"fastify"', '"@nestjs/core"', '"koa"', '"hono"', '"@hapi/hapi"', '"next"', '"nuxt"', '"@sveltejs/kit"')
+                $isBackend = $false
+                foreach ($d in $backendDeps) { if ($c.Contains($d)) { $isBackend = $true } }
+                if ($isBackend -or -not $front) { $add += "node" }
+            }
+            elseif ($n -ceq "pyproject.toml" -or $n -clike "requirements*.txt" -or $n -ceq "Pipfile" -or $n -ceq "setup.py" -or $n -ceq "manage.py") { $add += "python" }
+            elseif ($n -ceq "go.mod") { $add += "go" }
+            elseif ($n -ceq "Cargo.toml") { $add += "rust" }
+            elseif ($n -ceq "composer.json") { $add += "php" }
+            elseif ($n -ceq "Gemfile") { $add += "ruby" }
+            elseif ($n -ceq "pubspec.yaml") { if ($c.Contains("flutter")) { $add += "flutter" } }
+            elseif ($n -ceq "project.pbxproj" -or $n -ceq "Package.swift") { $add += "ios-xcode" }
+            foreach ($a in $add) { if (-not $has.Contains($a)) { $has.Add($a) } }
+        }
+    }
+    # Flutter ve React Native kendi android/ios klasörlerini taşır: yerel sayılmaz
+    if (-not ($has.Contains("flutter") -or $has.Contains("react-native"))) {
+        if ($has.Contains("android-gradle")) { $has.Add("android") }
+        if ($has.Contains("ios-xcode")) { $has.Add("ios") }
+    }
+    return (@($stkIds | Where-Object { $has.Contains($_) }) -join ",")
+}
+# Virgüllü listeyi temizler: küçük harf, takma adlar, tekrarlar; bilinenler katalog sırasıyla, bilinmeyenler sonda
+function Get-NormalizedStacks([string]$text) {
+    $known = New-Object System.Collections.Generic.List[string]
+    $unknown = New-Object System.Collections.Generic.List[string]
+    foreach ($item in (($text -replace ' ', '').ToLowerInvariant() -split ',')) {
+        if (-not $item) { continue }
+        if ($item -cnotmatch '^[a-z0-9.+#_-]+$') { Write-Host "$cYellow⚠️  Geçersiz teknoloji adı yok sayıldı: $item$cReset"; continue }
+        $item = Get-StackAlias $item
+        if ($stkIds -ccontains $item) { if (-not $known.Contains($item)) { $known.Add($item) } }
+        elseif (-not $unknown.Contains($item)) { $unknown.Add($item) }
+    }
+    $out = @($stkIds | Where-Object { $known.Contains($_) }) + @($unknown)
+    return ($out -join ",")
+}
+
+$detectedIds = Get-DetectedStacks
+$stackMode = Get-ConfigValue "stack.mode"
+if (-not $Stack) { if ($stackMode -ne "manual") { $stackMode = "auto" } }
+elseif ($Stack -eq "auto") { $stackMode = "auto" }
+else { $stackMode = "manual" }
+if ($stackMode -eq "auto") { $stackCsv = $detectedIds }
+elseif ($Stack -eq "none") { $stackCsv = "" }
+elseif ($Stack) { $stackCsv = Get-NormalizedStacks $Stack }
+else { $stackCsv = Get-ConfigValue "stack" }
+Set-ConfigValue "stack" $stackCsv
+Set-ConfigValue "stack.mode" $stackMode
+
+# .olaf/stack/<ajan>.md: seçilen paketlerden yalnızca o ajanın bölümleri
+$olafStackDir = Join-Path $olafDir "stack"
+if (Test-Path -LiteralPath $olafStackDir) { Remove-Item -LiteralPath $olafStackDir -Recurse -Force }
+$stackFiles = New-Object System.Collections.Generic.List[string]
+$stackIdList = @($stackCsv -split ',' | Where-Object { $_ })
+$stackNoPack = @($stackIdList | Where-Object { -not (Test-Path -LiteralPath (Join-Path $stacksDir "$_.md")) }) -join ", "
+foreach ($k in $selectedAgents) {
+    $body = ""
+    foreach ($sid in $stackIdList) {
+        $packFile = Join-Path $stacksDir "$sid.md"
+        if (-not (Test-Path -LiteralPath $packFile)) { continue }
+        $sec = New-Object System.Collections.Generic.List[string]
+        $on = $false
+        foreach ($line in (Read-Lines $packFile)) {
+            if (-not $on) { if ($line -ceq "## KEY: $k") { $on = $true }; continue }
+            if ($line.StartsWith("#")) { break }
+            $sec.Add($line)
+        }
+        while ($sec.Count -gt 0 -and $sec[$sec.Count - 1].Trim() -eq "") { $sec.RemoveAt($sec.Count - 1) }
+        while ($sec.Count -gt 0 -and $sec[0].Trim() -eq "") { $sec.RemoveAt(0) }
+        if ($sec.Count -eq 0) { continue }
+        $body += "`n## $(Get-StackName $sid)`n" + ($sec -join "`n") + "`n"
+    }
+    if (-not $body) { continue }
+    New-Item -ItemType Directory -Force -Path $olafStackDir | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $olafStackDir "$k.md"), "# @$k teknoloji kuralları (olaf-init üretir; kalıcı ekler için .olaf/custom/$k.md)`n$body", $utf8NoBom)
+    $stackFiles.Add("stack/$k.md")
+}
+$stacksTsv = Join-Path $stacksDir "stacks.tsv"
+if (Test-Path -LiteralPath $stacksTsv) { Copy-Item -LiteralPath $stacksTsv -Destination (Join-Path $olafDir "stacks.tsv") -Force }
+$stackLabel = if ($stackCsv) { $stackCsv -replace ',', ', ' } else { "henüz seçilmedi" }
+
 # 7. ÇEKİRDEK KURALLAR, İŞ AKIŞLARI VE BETİKLER (.olaf/ İÇİNE)
 Write-Host "`n$cBlue📦 Kurallar, iş akışları ve betikler .olaf/ klasörüne kopyalanıyor...$cReset"
 
@@ -774,7 +942,7 @@ $coreRules = Join-Path $olafCentralDir "core\OLAF.md"
 # {{AGENT_LIST}} satırı yalnızca kurulu ajanlarla doldurulur (her mesajda yüklendiği için kısa tutulur)
 $agentLine = @($selectedAgents | ForEach-Object { "@$_ $((Get-CatalogEntry $_).Num)" }) -join " · "
 if (Test-Path -LiteralPath $coreRules) {
-    $olafLines = @(Read-Lines $coreRules | ForEach-Object { if ($_ -eq "{{AGENT_LIST}}") { $agentLine } else { $_ } })
+    $olafLines = @(Read-Lines $coreRules | ForEach-Object { if ($_ -eq "{{AGENT_LIST}}") { $agentLine } else { $_.Replace("{{STACK}}", $stackLabel) } })
     [System.IO.File]::WriteAllText((Join-Path $olafDir "OLAF.md"), (($olafLines -join "`n") + "`n"), $utf8NoBom)
 }
 # Kurulu ajanlar ve etkin model katmanları (ajanlar ve /pm burayı okur)
@@ -1007,7 +1175,7 @@ function Get-SubagentBody([string]$k, $e) {
         "Sen AI Olaf Team'in @$k ajanısın ($($e.Role)). İşe başlamadan önce sırayla oku ve uy:",
         "1. ``.olaf/base-agents/$($e.Num)-$k-agent.md`` (rolün, kuralların, çıktı biçimin)",
         "2. ``.olaf/learned-skills/$k-skills.md`` (bu projeye özel hafızan; büyükse yalnızca gereken bölümü oku)",
-        "3. ``.olaf/custom/$k.md`` (varsa; kullanıcının kalıcı ekleri)",
+        "3. ``.olaf/stack/$k.md`` ve ``.olaf/custom/$k.md`` (varsa; projenin teknoloji kuralları ve kullanıcının kalıcı ekleri)",
         "4. Sana verilen görev brief'i (``.olaf/contexts/TASK-XX-brief.md``)",
         "Genel protokol ``.olaf/OLAF.md`` dosyasındadır. Ana sohbetin geçmişini görmezsin; eksik bilgiyi bu dosyalardan al.",
         $olafMarkEnd
@@ -1385,6 +1553,8 @@ fi
 # 10a. SÜRÜM VE DOSYA ÖZETİ (olaf-status ve olaf-update elle yapılan değişiklikleri buradan anlar)
 $newRels = New-Object System.Collections.Generic.List[string]
 $newRels.Add("OLAF.md"); $newRels.Add("agents.tsv")
+if (Test-Path -LiteralPath (Join-Path $olafDir "stacks.tsv")) { $newRels.Add("stacks.tsv") }
+foreach ($sf in $stackFiles) { $newRels.Add($sf) }
 foreach ($pair in @(@("core\rules", "rules"), @("workflows", "workflows"), @("templates", "templates"))) {
     $srcDir = Join-Path $olafCentralDir $pair[0]
     if (Test-Path -LiteralPath $srcDir) {
@@ -1443,6 +1613,12 @@ $bridgeSummary = @($managedPaths | ForEach-Object {
 } | Select-Object -Unique) -join " "
 if (-not $bridgeSummary) { $bridgeSummary = "yok" }
 Write-Host "🌉 Kök Köprüler    : $cCyan$bridgeSummary$cReset (-Ide $Ide)"
+if ($stackCsv) {
+    Write-Host "🧩 Teknoloji       : $cCyan$stackLabel$cReset ($stackMode; değiştirmek için: olaf-init --stack <liste>)"
+    if ($stackNoPack) { Write-Host "   ${cYellow}Paketi olmayan teknoloji: $stackNoPack (ajanlar genel kurallarla çalışır)$cReset" }
+} else {
+    Write-Host "🧩 Teknoloji       : ${cYellow}henüz seçilmedi$cReset (sohbette /stack ile öneri al veya: olaf-init --stack <liste>)"
+}
 $modelOthers = Get-ConfigValue "model.default"
 if (-not $modelOthers) { $modelOthers = "ajana göre (önerilen)" }
 Write-Host "🧠 Modeller        : ${cCyan}orkestratör=$(Get-AgentTier "pm"), diğerleri=$modelOthers$cReset (değiştirmek için: olaf-init --models)"
@@ -1460,6 +1636,9 @@ if ($isBrownfield) {
 } else {
     Write-Host "`n$cBold$cGreen👉 SIRADAKİ ADIM:$cReset"
     Write-Host "Sıfırdan proje geliştirme hazır! Antigravity veya VS Code sohbetinde:"
+    if (-not $stackCsv) {
+        Write-Host "   $cBold$cCyan/stack [projeyi bir cümleyle anlatın]$cReset  (teknoloji ve mimari önerisi; istediğiniz teknolojiyi de yazabilirsiniz)"
+    }
     Write-Host "   $cBold$cCyan/pm [yapmak istediğiniz proje veya özellik]$cReset"
     Write-Host "yazarak ekibi hemen yönetmeye başlayabilirsiniz.`n"
 }

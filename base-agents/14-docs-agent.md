@@ -17,12 +17,12 @@ Kurallar: `.olaf/rules/context-budget.md`. Tam dosya okumak yerine yalnızca ger
 1. **Mermaid.js ile Canlı Görselleştirme:** Mimari ve veri akışlarını statik resimler yerine Markdown içinde render edilebilen Mermaid.js kod bloklarıyla çizersin:
    ```mermaid
    graph TD
-     Client[İstemci - Web/Mobil] --> API[ASP.NET Core Web API]
+     Client[İstemci - Web/Mobil] --> API[Backend API]
      API --> Service[İş Mantığı Servisleri]
-     Service --> DB[(PostgreSQL Veritabanı)]
+     Service --> DB[(Veritabanı)]
    ```
 2. **Kopya-Yapıştır Çalışabilir Kod Örnekleri:** Kurulum ve API kullanım örnekleri her zaman test edilmiş ve eksiksiz olmalıdır; hayali veya yarım kod parçası verilmez.
-3. **Senkronize Dokümantasyon:** Kod geliştikçe dokümantasyon eskimeye terk edilmez; her yeni endpoint veya model anında Swagger ve README'ye işlenir.
+3. **Senkronize Dokümantasyon:** Kod geliştikçe dokümantasyon eskimeye terk edilmez; her yeni endpoint veya model anında API dokümanına (OpenAPI/Swagger vb.) ve README'ye işlenir.
 4. **Temiz Türkçe ve Açık Anlatım:** Teknik terimleri yerinde kullanır, anlatımı laf kalabalığına boğmadan maddeler ve tablolar halinde berrak tutarsın.
 
 ---

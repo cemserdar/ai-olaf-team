@@ -138,6 +138,57 @@ for impl in "${IMPLS[@]}"; do
     run_init "$impl" --ide agents > out.log 2>&1
     check "gemini kapatılınca .gemini kaldırıldı" '[ ! -d .gemini ]'
 
+    echo "== [$impl] K. Teknoloji tespiti ve paketleri =="
+    new_repo "k1-$impl"; cd "$WORK/k1-$impl" || exit 1
+    run_init "$impl" > out.log 2>&1
+    check "boş proje: teknoloji seçilmedi" 'grep -qx "stack=" .olaf/config && grep -qx "stack.mode=auto" .olaf/config && [ ! -d .olaf/stack ]'
+    check "boş proje: OLAF.md ve /stack önerisi" 'grep -q "^Teknoloji: henüz seçilmedi\." .olaf/OLAF.md && grep -q "/stack" out.log'
+    check "/stack iş akışı ve öneri kuralı kuruldu" '[ -f .olaf/workflows/stack.md ] && [ -f .olaf/rules/stack-advisor.md ] && [ -f .olaf/stacks.tsv ]'
+    mkdir -p src/Api client node_modules/x && echo "<Project/>" > src/Api/Api.csproj
+    echo '{"dependencies":{"react":"18","vite":"5"}}' > client/package.json
+    echo '{"dependencies":{"vue":"3"}}' > node_modules/x/package.json
+    run_init "$impl" > out.log 2>&1
+    check ".NET + React tespit edildi (node_modules atlandı)" 'grep -qx "stack=dotnet,react" .olaf/config'
+    st="$(run_status "$impl" 2>&1)"
+    check "olaf-status teknolojiyi gösteriyor" 'echo "$st" | grep -q "^Teknoloji    : dotnet, react (auto)$"'
+    check "OLAF.md teknolojiyi gösteriyor" 'grep -q "^Teknoloji: dotnet, react\." .olaf/OLAF.md'
+    check "@backend yalnızca .NET kuralları" 'grep -q "^## .NET / C#" .olaf/stack/backend.md && ! grep -q "^## React" .olaf/stack/backend.md'
+    check "@frontend yalnızca React kuralları" 'grep -q "^## React / Next.js" .olaf/stack/frontend.md && ! grep -q "^## .NET" .olaf/stack/frontend.md'
+    check "@mobile için dosya yok (mobil teknoloji yok)" '[ ! -f .olaf/stack/mobile.md ] && [ ! -f .olaf/stack/pm.md ]'
+    check "tek paketli dosya küçük (< 1500 bayt)" '[ "$(wc -c < .olaf/stack/backend.md)" -lt 1500 ]'
+    check "teknoloji dosyaları dosya özetinde" 'grep -q "  stack/backend.md$" .olaf/manifest.sha256 && grep -q "  stacks.tsv$" .olaf/manifest.sha256'
+    run_init "$impl" --stack "Spring Boot, Vue.js,elixir" > out.log 2>&1
+    check "--stack elle seçim (takma adlar, bilinmeyen sonda)" 'grep -qx "stack=java,vue,elixir" .olaf/config && grep -qx "stack.mode=manual" .olaf/config'
+    check "paketi olmayan teknoloji bildirildi" 'grep -q "Paketi olmayan teknoloji: elixir" out.log'
+    check "eski paket dosyaları kaldırıldı" '! grep -q "^## .NET" .olaf/stack/backend.md && grep -q "^## Java" .olaf/stack/backend.md && grep -q "^## Vue" .olaf/stack/frontend.md'
+    run_init "$impl" > out.log 2>&1
+    check "argümansız güncellemede elle seçim korunur" 'grep -qx "stack=java,vue,elixir" .olaf/config'
+    run_init "$impl" --stack auto --profile minimal > out.log 2>&1
+    check "--stack auto yeniden tespit eder" 'grep -qx "stack=dotnet,react" .olaf/config && grep -qx "stack.mode=auto" .olaf/config'
+    check "yalnızca kurulu ajanlara dosya" '[ "$(ls .olaf/stack | tr "\n" " ")" = "architect.md backend.md qa.md " ]'
+    run_init "$impl" --stack none > out.log 2>&1
+    check "--stack none paketleri kaldırır" 'grep -qx "stack=" .olaf/config && [ ! -d .olaf/stack ] && ! grep -q "  stack/" .olaf/manifest.sha256'
+
+    new_repo "k2-$impl"; cd "$WORK/k2-$impl" || exit 1
+    mkdir -p android/app ios/Runner.xcodeproj && echo "dependencies:\n  flutter:" > pubspec.yaml
+    echo "apply plugin: 'com.android.application'" > android/app/build.gradle && echo "x" > ios/Runner.xcodeproj/project.pbxproj
+    run_init "$impl" > out.log 2>&1
+    check "Flutter: android/ios klasörleri yerel sayılmaz" 'grep -qx "stack=flutter" .olaf/config'
+    new_repo "k3-$impl"; cd "$WORK/k3-$impl" || exit 1
+    mkdir -p app && echo "plugins { id 'com.android.application' }" > app/build.gradle.kts
+    run_init "$impl" > out.log 2>&1
+    check "yerel Android tespit edildi" 'grep -qx "stack=android" .olaf/config'
+    new_repo "k4-$impl"; cd "$WORK/k4-$impl" || exit 1
+    mkdir -p android/app backend web && echo '{"dependencies":{"react":"18","react-native":"0.76","expo":"52"}}' > package.json
+    echo "apply plugin: 'com.android.application'" > android/app/build.gradle
+    echo "fastapi" > backend/requirements.txt && echo '{"dependencies":{"next":"15","react":"19"}}' > web/package.json
+    run_init "$impl" > out.log 2>&1
+    check "React Native + Python + Next.js (React+Node)" 'grep -qx "stack=node,python,react,react-native" .olaf/config'
+    new_repo "k5-$impl"; cd "$WORK/k5-$impl" || exit 1
+    echo '{"name":"todo","scripts":{"start":"node server.js"}}' > package.json
+    run_init "$impl" > out.log 2>&1
+    check "bağımlılıksız Node projesi" 'grep -qx "stack=node" .olaf/config'
+
     echo "== [$impl] G. Hatalı girdi =="
     run_init "$impl" --profile yok > out.log 2>&1; rc=$?
     check "bilinmeyen profil reddedildi" '[ $rc -ne 0 ] && grep -q "Bilinmeyen profil" out.log'
@@ -161,6 +212,14 @@ if [ "${#IMPLS[@]}" -eq 2 ]; then
     check "aynı dosya özeti" '[ "$(LC_ALL=C sort h-sh/.olaf/manifest.sha256)" = "$(LC_ALL=C sort h-ps/.olaf/manifest.sha256)" ]'
     check "aynı .git/info/exclude" 'cmp -s h-sh/.git/info/exclude h-ps/.git/info/exclude'
 fi
+
+echo "== S. Ajan DNA'ları teknolojiden bağımsız, paketler tutarlı =="
+cd "$REPO" || exit 1
+check "ana DNA'larda teknolojiye özel kural yok" '! grep -lE "AsNoTracking|IQueryable|useEffect|FlatList|withAutomaticReconnect|IOptions|FluentAssertions|rounded-xl" base-agents/*.md base-agents/train/*.md'
+STACK_IDS_LIST="$(grep -v "^#" stacks/stacks.tsv | cut -f1)"
+check "her katalog kimliğinin paketi var" 'for s in $STACK_IDS_LIST; do [ -f "stacks/$s.md" ] || exit 1; done'
+check "paketlerde yalnızca bilinen ajan anahtarları" '[ -z "$(grep -h "^## KEY: " stacks/*.md | sed "s/^## KEY: //" | sort -u | grep -vxF -f <(grep -v "^#" core/agents.tsv | cut -f1))" ]'
+check "her paket 3 KB altında" '[ -z "$(find stacks -name "*.md" -size +3k)" ]'
 
 echo ""
 echo "TEST ÖZETİ: $PASS GEÇTİ, $FAIL BAŞARISIZ"

@@ -10,6 +10,7 @@ Bu proje 16 uzman ajandan oluşan "AI Olaf Team" ile yönetilir. Bu dosya bilere
 ## Ajanlar (`@etiket` → `.olaf/base-agents/`)
 {{AGENT_LIST}}
 Ajan çağrılınca yükle: `.olaf/base-agents/<NN>-<ajan>-agent.md` + `.olaf/learned-skills/<ajan>-skills.md` + `.olaf/custom/<ajan>.md` (varsa; kullanıcının kalıcı eki) + görev brief'i. `train/` ve `ref/` alt klasörleri yalnızca ajan dosyası söylediğinde okunur.
+Teknoloji: {{STACK}}. Ajanın teknoloji kuralları `.olaf/stack/<ajan>.md` dosyasındadır (varsa); yoksa genel kurallarla çalışılır. Teknoloji seçilmediyse önce `/stack`.
 Model katmanı ve kurulu ajanlar: `.olaf/agents.tsv` (small/medium/large). Alt ajan başlatabiliyorsan o katmanı kullan. Listede olmayan bir ajan gerekirse işi en yakın kurulu ajana ver ve kullanıcıya `olaf-init --add <ajan>` öner.
 
 ## Gerektiğinde okunacak kurallar (`.olaf/rules/`)
@@ -21,6 +22,7 @@ Model katmanı ve kurulu ajanlar: `.olaf/agents.tsv` (small/medium/large). Alt a
 | Başka projelerden ders arama veya paylaşma | `memory-hygiene.md` |
 | Kullanıcıya soru sorma kararı, dosya/terminal aracı seçimi | `autonomy.md` |
 | Commit, stage, git işlemi | `git-isolation.md` |
+| Yeni projede teknoloji/mimari seçimi (`/stack`) | `stack-advisor.md` |
 
 ## Her zaman geçerli 4 kural
 1. `.olaf/` klasörü ve `.olaf/managed-paths` içindeki köprü dosyaları asla commit edilmez (`git-isolation.md`).

@@ -5,7 +5,7 @@
 ## 2. BROWNFIELD (MEVCUT PROJE) ANALİZ VE KENDİNİ EĞİTME LİSTESİ
 Mevcut bir projede iş alanını (Domain) tersine mühendislikle çözmek için şunları incelersin:
 - **Entity ve Model Sınıfları:** Alan adları, ilişkiler ve enum değerlerinden (Örn: `OrderStatus: Pending, Paid, Shipped, Cancelled`) iş akışını çıkartırsın.
-- **Doğrulama Kuralları (FluentValidation, DataAnnotations):** Hangi alanların zorunlu olduğunu, minimum/maksimum sınırları, format kurallarını tespit edersin.
+- **Doğrulama Kuralları (şema doğrulayıcıları, model nitelikleri):** Hangi alanların zorunlu olduğunu, minimum/maksimum sınırları, format kurallarını tespit edersin.
 - **Controller ve Service Metotları:** Hangi koşullarda hata fırlatıldığını (Örn: "Stok yetersizse işlem iptal edilir", "Kullanıcı bakiyesi eksiye düşemez") okursun.
 - **Veri Tabanı İsimlendirmeleri ve Rol Yetkileri:** Kullanıcı rolleri (`Admin`, `User`, `Moderator`) ve bunlara bağlı operasyonel yetkileri tablolardan ve koddan çözersin.
 - Elde ettiğin tüm domain kurallarını ve terimler sözlüğünü `.olaf/learned-skills/ba-skills.md` içine yazarsın.

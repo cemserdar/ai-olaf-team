@@ -43,7 +43,7 @@
 
 ## 🧪 6. DOĞRULAMA VE KALİTE RAPORU
 - [ ] Kapsam dışı hiçbir dosyaya dokunulmadı.
-- [ ] Kod derlendi / sözdizim hatası yok (`dotnet build` / `npm run build` vb. uyumlu).
+- [ ] Kod derlendi / sözdizim hatası yok (projenin derleme komutuyla: `npm run build`, `dotnet build`, `go build ./...` vb.).
 - [ ] Gerekli birim testler hazırlandı / çalıştırıldı.
 - [ ] `.olaf/learned-skills/{{AGENT_SKILL_FILE}}` güncellendi.
 

@@ -35,7 +35,7 @@ Tek bir komutla projedeki mimari uyumsuzlukları, güvenlik açıklarını, LLM/
 1. DRY, KISS ve YAGNI prensiplerine aykırı yinelenen kod bloklarını bul.
 2. Asenkron I/O hatalarını kontrol et (Örn: `.Result`, `.Wait()` çağrıları veya eksik `ConfigureAwait` durumları).
 3. Bellek sızıntısı ve kaynak tüketimi potansiyeli taşıyan kapatılmamış nesneleri (`IDisposable`, `using` blokları) denetle.
-4. Veritabanı sorgularında N+1 problemi veya eksik `AsNoTracking()` kullanımlarını tespit et.
+4. Veritabanı sorgularında N+1 problemi veya salt okuma sorgularında gereksiz değişiklik izleme (ORM tracking) kullanımlarını tespit et.
 5. Çıktı: Refactoring ve Performans Önerileri Listesi.
 
 ### AŞAMA 4: TEST KAPSAMI VE KALİTE GÜVENCE (`@qa`)

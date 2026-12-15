@@ -20,6 +20,7 @@ Kullanıcıdan gelen yeni özellik, hata düzeltme, mimari değişiklik veya opt
    .olaf/scripts/olaf-query-memory.sh --file brain --section tech-stack --max-age 7
    ```
    Eğer genel planlama gerekiyorsa tam dosya (`--full`) okunabilir.
+3. **Teknoloji seçimi:** `.olaf/config` içinde `stack=` boşsa ve projede kod yoksa (yeni proje), görevlere bölmeden önce `/stack` iş akışını uygula: teknoloji ve mimari önerisini kullanıcıya sun, onayını al, paketleri kur. Kullanıcı teknolojiyi zaten yazdıysa ("React ve Go ile") öneri yapma, `/stack <teknolojiler>` ile doğrudan kur.
 
 ### ADIM 2: KULLANICI TALEBİNİN ANALİZİ VE SPRINT PLANI
 1. Kullanıcının talebini analiz et:
@@ -53,7 +54,7 @@ Birbirini bloklamayan tasarım ve analiz işleri eş zamanlı başlar:
 - **Kulvar 1 (Veritabanı & Backend):** 
   - `@db`: Entity ve Migration'ları hazırlar.
   - `@backend`: Servis, Repository ve Endpoint kodlarını yazar.
-  - `@realtime`: SignalR Hub, Redis Pub/Sub veya RabbitMQ altyapısını kurar.
+  - `@realtime`: Canlı kanal (WebSocket/SSE), kuyruk ve arka plan işçisi altyapısını projenin teknolojisiyle kurar.
 - **Kulvar 2 (Mobil Geliştirme):** 
   - `@mobile`: Mobil ekranları, yerel state'i (offline-first) ve API istemci katmanını geliştirir.
 - **Kulvar 3 (Web Frontend):** 
