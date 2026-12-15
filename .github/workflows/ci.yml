@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  syntax:
+    name: Sözdizimi (bash + PowerShell)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: bash -n
+        run: |
+          set -e
+          for f in $(git ls-files '*.sh'); do
+            bash -n "$f"
+            echo "ok  $f"
+          done
+
+      - name: ShellCheck (yalnızca hata seviyesi)
+        run: shellcheck -S error $(git ls-files '*.sh')
+
+      - name: PowerShell ayrıştırıcı
+        shell: pwsh
+        run: ./.github/ci/check-ps-syntax.ps1
+
+  linux:
+    name: Linux - testler ve olaf-init smoke
+    needs: syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Hafıza testleri (olaf-memory-test.sh)
+        run: bash scripts/olaf-memory-test.sh
+
+      - name: Git kimliği
+        run: |
+          git config --global user.email "ci@example.com"
+          git config --global user.name "CI"
+
+      - name: olaf-init.sh smoke testi
+        run: bash .github/ci/smoke-olaf-init.sh
+
+      - name: Kurulum testleri (profil, model katmanı, update/status; bash ve pwsh çıktıları karşılaştırılır)
+        run: bash scripts/olaf-install-test.sh
+
+      - name: Tek komutla kurulum (install.sh, bu commit'ten)
+        run: |
+          set -e
+          git branch -f ci-local HEAD
+          export OLAF_REPO_URL="$GITHUB_WORKSPACE" OLAF_BRANCH=ci-local
+          export HOME="$(mktemp -d)"
+          git config --global user.email "ci@example.com"
+          git config --global user.name "CI"
+          mkdir -p "$HOME/proje" && cd "$HOME/proje" && git init -q
+          bash "$GITHUB_WORKSPACE/install.sh" --profile web < /dev/null
+          test -f .olaf/OLAF.md && test -f AGENTS.md
+          grep -qx "profile=web" .olaf/config
+          test -x "$HOME/.local/bin/olaf-status" && "$HOME/.local/bin/olaf-status"
+
+  windows:
+    name: Windows - testler ve olaf-init smoke
+    needs: syntax
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Hafıza testleri (olaf-memory-test.ps1)
+        shell: pwsh
+        run: ./scripts/olaf-memory-test.ps1
+
+      - name: olaf-init smoke (olaf-init.cmd üzerinden)
+        shell: pwsh
+        run: ./.github/ci/smoke-olaf-init.ps1 -Runner cmd
+
+      - name: olaf-init smoke (Windows PowerShell 5.1)
+        shell: pwsh
+        run: ./.github/ci/smoke-olaf-init.ps1 -Runner powershell
+
+      - name: Tek komutla kurulum (install.ps1, Windows PowerShell 5.1 + iex)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git config --global user.email "ci@example.com"
+          git config --global user.name "CI"
+          git branch -f ci-local HEAD
+          $env:OLAF_REPO_URL = $env:GITHUB_WORKSPACE
+          $env:OLAF_BRANCH = 'ci-local'
+          $env:AI_OLAF_TEAM_DIR = Join-Path $env:RUNNER_TEMP 'ai-olaf-team'
+          $env:OLAF_ARGS = '--profile minimal'
+          $proj = Join-Path $env:RUNNER_TEMP 'proje'
+          New-Item -ItemType Directory -Force -Path $proj | Out-Null
+          Set-Location $proj
+          git init -q
+          Get-Content -Raw (Join-Path $env:GITHUB_WORKSPACE 'install.ps1') | Invoke-Expression
+          if (-not (Test-Path '.olaf/OLAF.md')) { throw 'install.ps1 projeye kurmadı' }
+          if (-not (Select-String -Path '.olaf/config' -Pattern '^profile=minimal$' -Quiet)) { throw 'profil kaydedilmedi' }
+          $n = @(Get-ChildItem '.olaf/base-agents' -Filter *-agent.md).Count
+          if ($n -ne 5) { throw "minimal profilde $n ajan" }
