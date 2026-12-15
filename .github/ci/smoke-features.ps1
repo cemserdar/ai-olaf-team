@@ -15,6 +15,8 @@ function Fail($msg) { Write-Host "::error::[$Exe] $msg"; $script:fails++ }
 function Ok($msg) { Write-Host "  ok  $msg" }
 function Check($label, [bool]$cond) { if ($cond) { Ok $label } else { Fail $label } }
 function Run([string]$name, [string[]]$a) {
+    # PS 5.1: Stop modunda alt sürecin stderr satırı (beklenen HATA mesajı) betiği durdurur
+    $ErrorActionPreference = 'Continue'
     $out = & $Exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoDir "scripts\$name.ps1") @a 2>&1 | Out-String
     return @{ out = $out; rc = $LASTEXITCODE }
 }
@@ -63,7 +65,9 @@ Write-Host "== olaf-budget =="
 $t = Join-Path $base 't.jsonl'
 [System.IO.File]::WriteAllText($t, '{"type":"assistant","isSidechain":false,"message":{"id":"m","usage":{"input_tokens":5,"cache_creation_input_tokens":1000,"cache_read_input_tokens":101000,"output_tokens":100}}}' + "`n", $utf8)
 $hookInput = '{"session_id":"S1","transcript_path":"' + ($t -replace '\\', '\\') + '"}'
+$ErrorActionPreference = 'Continue'
 $out = $hookInput | & $Exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoDir 'scripts\olaf-budget.ps1') -Root $proj -Hook prompt 2>&1 | Out-String
+$ErrorActionPreference = 'Stop'
 Check "sınır aşımı kanca mesajı" ($out.Contains('handover.md yaz'))
 $r = Run 'olaf-budget' @('-Root', $proj, '-Transcript', $t)
 Check "rapor modu" ($r.out.Contains('Bağlam: 102105 token'))
