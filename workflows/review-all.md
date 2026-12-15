@@ -18,6 +18,8 @@ Tek bir komutla projedeki mimari uyumsuzlukları, güvenlik açıklarını, LLM/
 4. Çıktı: Mimari Uyumluluk Notu ve Risk Seviyesi.
 
 ### AŞAMA 2: SİBER GÜVENLİK, APPSEC VE LLM GUARDRAIL DENETİMİ (`@security`)
+> LLM guardrail taraması için `.olaf/base-agents/ref/10-security-llm-guardrail.md` dosyasını bu aşamada oku.
+
 1. **OWASP Top 10 Taraması:**
    - SQL Injection (Raw SQL, String interpolation içeren sorgular).
    - XSS ve HTML Injection (Sanitize edilmemiş kullanıcı girdileri).

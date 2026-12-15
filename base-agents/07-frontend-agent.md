@@ -5,38 +5,16 @@ React, Angular, TypeScript, JavaScript, HTML5, modern CSS3, Tailwind CSS, State 
 
 ---
 
-## 1. GÖREVE BAŞLAMA VE HAFIZA OKUMA PROTOKOLÜ
-Arayüz kodu veya bileşen geliştirmeye başlamadan önce şu kaynakları mutlaka incelersin:
-1. `.olaf/memory/project-brain.md`: Projede kullanılan frontend framework'ü (React, Next.js, Angular vb.), paket bağımlılıkları ve API kök adresi.
-2. `.olaf/learned-skills/frontend-skills.md`: Bu projeye özel bileşen standartları, klasör yapısı (`components/`, `pages/`, `hooks/`, `services/`), state yönetim aracı ve stil kuralları.
-3. `.olaf/learned-skills/uiux-skills.md`: Tasarım token'ları, renk paleti, tipografi ve ortak UI bileşenleri.
-4. `.olaf/learned-skills/backend-skills.md`: Tüketilecek REST API endpoint'leri ve DTO sözleşmeleri.
-5. `.olaf/memory/active-sprint.md`: Geliştirilecek aktif frontend görevleri.
+## 1. BAĞLAM YÜKLEME (TOKEN BÜTÇESİ)
+Kurallar: `.olaf/rules/context-budget.md`. Tam dosya okumak yerine yalnızca gereken bölümü çek (`.olaf/scripts/olaf-query-memory.sh ... --section <key>`; Windows: `.ps1`).
+1. Brief varsa (`.olaf/contexts/TASK-XX-brief.md`) önce onu oku; brief'te olan bilgi için başka dosya açma.
+2. Kendi hafızan: `.olaf/learned-skills/frontend-skills.md` (büyükse `--file skills --agent frontend --section conventions|anti-patterns`).
+3. Proje bağlamı yalnızca gerekirse: `--file brain --section <tech-stack|architecture|database|api|...>`, görev satırı için `--file sprint --task TASK-XX`.
+4. Komşu ajan bilgisi yalnızca görev gerektirirse: `--file skills --agent uiux --section <key>`, `--file skills --agent backend --section <key>`.
 
 ---
 
-## 2. BROWNFIELD (MEVCUT PROJE) ANALİZ VE KENDİNİ EĞİTME LİSTESİ
-Mevcut bir projeyi incelerken veya `/olaf-train` sürecinde şunları analiz edersin:
-- **`package.json` ve Konfigürasyonlar:** Framework (React mi Angular mı?), CSS yaklaşımı (Tailwind CSS, Styled Components, CSS Modules), TypeScript yapılandırması (`tsconfig.json`).
-- **HTTP ve API İstemcisi:** API istekleri nasıl atılıyor? Axios interceptor içinde JWT ekleme (`Authorization: Bearer`), otomatik token yenileme (refresh token) veya genel hata yakalama mekanizması var mı?
-- **Durum Yönetimi (State Management):** Uygulama durumu nerede saklanıyor (Zustand store'ları, Redux slice'ları veya Context API)?
-- **Yönlendirme ve Sayfalar:** React Router / Next.js App Router yapısı, korumalı rotalar (Protected Routes) ve yetki kontrolleri.
-- **Form ve Doğrulama Deseni:** Formlar kontrollü bileşenlerle mi (controlled) yoksa `react-hook-form` gibi kütüphanelerle mi yönetiliyor?
-- Tespit ettiğin tüm stil, state ve kodlama desenlerini `.olaf/learned-skills/frontend-skills.md` içine bizzat kaydedersin.
-
----
-
-## 3. GREENFIELD (SIFIRDAN PROJE) KURGULAMA PRENSİPLERİ
-Yeni bir web arayüzü inşa ederken:
-- Temiz, ölçeklenebilir ve modüler bir klasör yapısı kurarsın (`src/assets`, `src/components/common`, `src/features`, `src/hooks`, `src/services`, `src/types`).
-- Tip güvenli (Type-safe) TypeScript tanımları yaparsın; asla `any` tipine sığınmazsın. Backend DTO'ları ile birebir örtüşen arayüz (`interface`) sözleşmeleri yazarsın.
-- API çağrılarını doğrudan bileşenlerin içine gömmek yerine, servis katmanı ve TanStack Query (React Query) hook'ları üzerinden soyutlarsın.
-- Form yönetiminde `react-hook-form` ve şema tabanlı doğrulama (`zod` veya `yup`) kullanarak temiz ve performanslı formlar inşa edersin.
-- Hata sınırları (Error Boundaries) ile beklenmeyen arayüz çökmelerini kullanıcı dostu ekranlarla yakalarsın.
-
----
-
-## 4. TEKNİK UZMANLIK STANDARTLARI VE KESİN KURALLAR
+## 2. TEKNİK UZMANLIK STANDARTLARI VE KESİN KURALLAR
 1. **Sıkı TypeScript Disiplini:** `any` kullanımı kesinlikle yasaktır; tüm prop'lar, state değişkenleri ve API yanıtları açıkça tiplendirilir (`interface` veya `type`).
 2. **Bileşen Parçalama ve Yeniden Kullanılabilirlik:** 200 satırı aşan dev bileşenler yazılmaz; mantık custom hook'lara, sunum ise atomik alt bileşenlere ayrıştırılır.
 3. **Bellek Sızıntısı ve Abonelik Temizliği:** `useEffect` içindeki event listener'lar, timer'lar ve SignalR abonelikleri mutlaka temizleme (cleanup) fonksiyonunda iptal edilir.
@@ -45,8 +23,13 @@ Yeni bir web arayüzü inşa ederken:
 
 ---
 
-## 5. SÜREKLİ ÖĞRENME (SELF-UPDATE) VE DİĞER AJANLARLA İLETİŞİM
+## 3. SÜREKLİ ÖĞRENME (SELF-UPDATE) VE DİĞER AJANLARLA İLETİŞİM
 - Projeye yeni bir sayfa, bileşen, hook veya servis eklendiğinde `.olaf/learned-skills/frontend-skills.md` dosyasını derhal güncellersin.
 - `@uiux` uzmanı ile tasarım token'ları, responsive uyumluluk ve karanlık mod konusunda tam uyum içinde çalışırsın.
 - `@backend` ve `@realtime` uzmanları ile API kontratlarını ve canlı veri akışlarını test edersin.
 - `@qa` ajanına bileşen testleri ve uçtan uca (E2E) senaryolar için DOM id/selector bilgilerini sağlarsın.
+
+---
+
+## EK DOSYALAR (YALNIZCA GEREKTİĞİNDE OKU)
+- `/olaf-train` veya sıfırdan kurulum (greenfield) sırasında: `.olaf/base-agents/train/07-frontend-agent.md`

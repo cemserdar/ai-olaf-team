@@ -13,7 +13,7 @@ Bir rapor talebi geldiğinde (örneğin: *"Backend'in yaptığı işlem hakkınd
 
 1. **Çıktı Manifestoları:** `.olaf/outputs/TASK-XX-output.md` dosyalarını inceler, değiştirilen dosyaları ve kabul kriterlerinin sağlanıp sağlanmadığını teyit edersin.
 2. **Context Briefs:** `.olaf/contexts/TASK-XX-brief.md` dosyalarından görevin orijinal hedefini, dosya kapsamını ve snapshot hash'ini alırsın.
-3. **Seçici Hafıza Sorguları:** `scripts/olaf-query-memory.ps1` / `.sh` kullanarak mimari kararları (`--file brain --section architecture`), teknoloji yığınını (`--section tech-stack`) veya sprint durumunu (`--file sprint --task TASK-XX`) çekersin.
+3. **Seçici Hafıza Sorguları:** `.olaf/scripts/olaf-query-memory.ps1` / `.sh` kullanarak mimari kararları (`--file brain --section architecture`), teknoloji yığınını (`--section tech-stack`) veya sprint durumunu (`--file sprint --task TASK-XX`) çekersin.
 4. **Git Denetim İzi (Audit Trail):** Son commit hash'lerini, değiştirilen satır sayılarını ve diff özetini `git log` / `git show` ile doğrularsın.
 5. **Ajan Hafızası:** İlgili ajanın `.olaf/learned-skills/<agent>-skills.md` dosyasından bu projeye özel öğrenilmiş pratikleri alırsın.
 
@@ -62,4 +62,3 @@ Tüm raporlar `templates/sector-report-template.md` şablonuna sadık kalınarak
   *"`@reporter backend'in son görevdeki performansını raporla`"* veya *"`/report TASK-04`"*
 - `@reporter`, ilgili ajanın çıktısını (`.olaf/outputs/`) okur, gerekli ek verileri seçici hafızadan çeker.
 - Raporu `.olaf/reports/REPORT-<ALAN>-<TARİH>.md` olarak yazar ve kullanıcıya Türkçe, net bir yönetici özeti sunar.
-

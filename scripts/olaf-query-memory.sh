@@ -78,8 +78,15 @@ if [[ "$FILE_ARG" =~ \.\. ]] || [[ "$FILE_ARG" =~ ^/etc ]] || [[ "$FILE_ARG" =~ 
 fi
 
 # 2. PROJE KÖK DİZİNİ TESPİTİ
+# Kurulu projede betik <proje>/.olaf/scripts/ altındadır: kök iki üst dizindir.
+# (Eskiden ../templates kontrolü kurulu projede .olaf/ dizinini kök sanıyor ve
+#  gerçek hafıza yerine boş şablonu döndürüyordu.)
 if [[ -z "$ROOT_PATH" ]]; then
-    if [[ -d "$SCRIPT_DIR/../templates" ]]; then
+    if [[ "$(basename "$(dirname "$SCRIPT_DIR")")" == ".olaf" ]]; then
+        ROOT_PATH="$(cd "$SCRIPT_DIR/../.." && pwd)"
+    elif [[ -d "$(pwd)/.olaf" ]]; then
+        ROOT_PATH="$(pwd)"
+    elif [[ -d "$SCRIPT_DIR/../templates" ]]; then
         ROOT_PATH="$(cd "$SCRIPT_DIR/.." && pwd)"
     else
         ROOT_PATH="$(pwd)"

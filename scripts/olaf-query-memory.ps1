@@ -55,7 +55,12 @@ if ($File -match '\.\.' -or $File -match '^(\/|\\|[a-zA-Z]:\\)' -or $File -match
 # 2. PROJE KÖK DİZİNİ TESPİTİ
 if ([string]::IsNullOrWhiteSpace($RootPath)) {
     $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-    if (Test-Path (Join-Path $scriptDir "..\templates")) {
+    # Kurulu projede betik <proje>\.olaf\scripts altindadir: kok iki ust dizindir.
+    if ((Split-Path -Leaf (Split-Path -Parent $scriptDir)) -eq ".olaf") {
+        $RootPath = (Resolve-Path (Join-Path $scriptDir "..\..")).Path
+    } elseif (Test-Path (Join-Path (Get-Location).Path ".olaf")) {
+        $RootPath = (Get-Location).Path
+    } elseif (Test-Path (Join-Path $scriptDir "..\templates")) {
         $RootPath = (Resolve-Path (Join-Path $scriptDir "..")).Path
     } else {
         $RootPath = (Get-Location).Path

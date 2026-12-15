@@ -80,7 +80,12 @@ report_result "Test B - Bölüm İzolasyonu" $TEST_B_PASSED "Hedef KEY bulundu: 
 
 # --- TEST C: Güncellik Uyarısı ---
 echo -e "\n${COLOR_BOLD}▶ Test C: Güncellik (Freshness) Uyarısı${COLOR_RESET}"
-RESULT_C=$(bash "$QUERY_SCRIPT" -f brain -s tech-stack --max-age 7 2>&1 || true)
+# Şablon tarihleri kurulumda bugüne ayarlanır; bu yüzden eski tarihli geçici bir hafıza kullanılır.
+FRESH_ROOT="$(mktemp -d)"
+mkdir -p "$FRESH_ROOT/.olaf/memory"
+printf '## KEY: tech-stack\n<!-- updated: 2020-01-01 -->\n- Backend: test\n' > "$FRESH_ROOT/.olaf/memory/project-brain.md"
+RESULT_C=$(bash "$QUERY_SCRIPT" --root "$FRESH_ROOT" -f brain -s tech-stack --max-age 7 2>&1 || true)
+rm -rf "$FRESH_ROOT"
 if echo "$RESULT_C" | grep -q "⚠️  UYARI"; then
     TEST_C_PASSED=1
 else
@@ -113,6 +118,18 @@ else
     TEST_E_PASSED=0
 fi
 report_result "Test E - Tam Yükleme Uyumluluğu" $TEST_E_PASSED "Beklenen: $FULL_LINES satır | Alınan: $FULL_OUT_LINES satır"
+
+# --- TEST F: Kurulu Proje Kök Tespiti ---
+echo -e "\n${COLOR_BOLD}▶ Test F: Kurulu Projede Gerçek Hafızanın Okunması${COLOR_RESET}"
+INST_ROOT="$(mktemp -d)"
+mkdir -p "$INST_ROOT/.olaf/scripts" "$INST_ROOT/.olaf/memory" "$INST_ROOT/.olaf/templates"
+cp "$QUERY_SCRIPT" "$INST_ROOT/.olaf/scripts/"
+cp "$TEMPLATE_BRAIN" "$INST_ROOT/.olaf/templates/"
+printf '## KEY: tech-stack\n- Backend: GERCEK-HAFIZA\n' > "$INST_ROOT/.olaf/memory/project-brain.md"
+RESULT_F=$(cd / && bash "$INST_ROOT/.olaf/scripts/olaf-query-memory.sh" -f brain -s tech-stack 2>&1 || true)
+rm -rf "$INST_ROOT"
+if echo "$RESULT_F" | grep -q "GERCEK-HAFIZA"; then TEST_F_PASSED=1; else TEST_F_PASSED=0; fi
+report_result "Test F - Kurulu Proje Kök Tespiti" $TEST_F_PASSED ".olaf/scripts altından çalışınca şablon değil proje hafızası okundu: $TEST_F_PASSED"
 
 # --- ÖZET RAPOR ---
 echo -e "\n${COLOR_BOLD}${COLOR_CYAN}==========================================================================${COLOR_RESET}"

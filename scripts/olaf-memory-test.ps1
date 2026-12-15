@@ -69,7 +69,12 @@ Report-Result "Test B - Bölüm İzolasyonu" $testBPassed "Hedef KEY bulundu: $h
 
 # --- TEST C: Güncellik (Freshness) Uyarısı ---
 Write-Host "`n$cBold▶ Test C: Güncellik (Freshness) Uyarısı$cReset"
-$resultC = & powershell -ExecutionPolicy Bypass -File $queryScript -File brain -Section tech-stack -MaxAgeDays 7
+# Sablon tarihleri kurulumda bugune ayarlanir; bu yuzden eski tarihli gecici bir hafiza kullanilir.
+$freshRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("olaf-fresh-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path (Join-Path $freshRoot ".olaf\memory") -Force | Out-Null
+Set-Content -Path (Join-Path $freshRoot ".olaf\memory\project-brain.md") -Value @("## KEY: tech-stack", "<!-- updated: 2020-01-01 -->", "- Backend: test") -Encoding UTF8
+$resultC = & powershell -ExecutionPolicy Bypass -File $queryScript -File brain -Section tech-stack -MaxAgeDays 7 -RootPath $freshRoot
+Remove-Item -Recurse -Force $freshRoot -ErrorAction SilentlyContinue
 $hasWarning = ($resultC -match "UYARI")
 
 $testCPassed = $hasWarning

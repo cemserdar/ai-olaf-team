@@ -24,14 +24,14 @@ Bu iş akışı şu durumlarda çalışır:
 
 ### ADIM 1: HAFIZAyı YÜKLE (SEÇİCİ GETİRME)
 
-`@architect` analizi başlatmadan önce seçici hafıza motoruyla ilgili bölümleri çeker:
+`@architect` önce mod kurallarını (`.olaf/base-agents/ref/02-architect-arch-review.md`) okur, sonra seçici hafıza motoruyla yalnızca ilgili bölümleri çeker:
 
 ```bash
 # Mimari yapı ve teknoloji yığını
-./scripts/olaf-query-memory.sh --file brain --section architecture
-./scripts/olaf-query-memory.sh --file brain --section tech-stack
-./scripts/olaf-query-memory.sh --file brain --section database
-./scripts/olaf-query-memory.sh --file skills --agent architect --section architecture
+.olaf/scripts/olaf-query-memory.sh --file brain --section architecture
+.olaf/scripts/olaf-query-memory.sh --file brain --section tech-stack
+.olaf/scripts/olaf-query-memory.sh --file brain --section database
+.olaf/scripts/olaf-query-memory.sh --file skills --agent architect --section architecture
 ```
 
 ### ADIM 2: PROJE TARAMASI (DOSYA KAPSAMI İÇİNDE)
@@ -77,7 +77,7 @@ Bu iş akışı şu durumlarda çalışır:
 
 ### ADIM 4: RAPOR OLUŞTUR
 
-`@architect`, `templates/arch-review-report-template.md` şablonunu kullanarak raporu `.olaf/reports/arch-review-{TARİH}.md` dosyasına yazar. Rapor **ghost modda** tutulur — hiçbir zaman commit edilmez.
+`@architect`, `.olaf/templates/arch-review-report-template.md` şablonunu kullanarak raporu `.olaf/reports/arch-review-{TARİH}.md` dosyasına yazar. Rapor **ghost modda** tutulur — hiçbir zaman commit edilmez.
 
 ### ADIM 5: KULLANICIYA SUN VE KARAR BEKLE
 
@@ -104,7 +104,7 @@ Her bulgu için kararınızı bildirin:
 Kullanıcı bir bulguyu onaylarsa:
 
 1. `@pm`, onaylanan bulguyu aktif sprint'e yeni bir `TASK-XX` olarak ekler.
-2. İlgili ajan için `templates/task-context-brief-template.md` şablonuyla brief hazırlanır.
+2. İlgili ajan için `.olaf/templates/task-context-brief-template.md` şablonuyla brief hazırlanır.
 3. Standart orkestrasyon akışı başlar (`/pm` iş akışı devreye girer).
 4. Reddedilen bulgular `.olaf/reports/arch-review-{TARİH}.md` içinde `REDDEDILDI` işaretiyle arşivlenir.
 
