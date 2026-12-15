@@ -104,26 +104,19 @@ if command -v git >/dev/null 2>&1; then
     mkdir -p "$(dirname "$GLOBAL_EXCLUDES")"
     touch "$GLOBAL_EXCLUDES"
 
-    if ! grep -q "AI OLAF TEAM - GLOBAL GIT IGNORE" "$GLOBAL_EXCLUDES"; then
-        cat << 'EOF' >> "$GLOBAL_EXCLUDES"
-
-# >>> AI OLAF TEAM - GLOBAL GIT IGNORE (DO NOT COMMIT) >>>
-.olaf/
-.agent/
-.agents/
-.gemini/
-.idx/
-AGENTS.md
-GEMINI.md
-.cursorrules
-.clinerules
-.github/copilot-instructions.md
-# <<< AI OLAF TEAM - GLOBAL GIT IGNORE <<<
-EOF
-        echo -e "${COLOR_GREEN}✓ Git Global Ignore Yapılandırıldı:${COLOR_RESET} $GLOBAL_EXCLUDES (Tüm projelerde Olaf dosyaları otomatik hariç tutulur)"
-    else
-        echo -e "${COLOR_GREEN}✓ Git Global Ignore zaten koruma altında:${COLOR_RESET} $GLOBAL_EXCLUDES"
+    # Eski sürümün geniş listesini (AGENTS.md, GEMINI.md, .agents/ ...) kaldır: bu satırlar
+    # kullanıcının diğer projelerindeki kendi AGENTS.md dosyalarını da gizliyordu.
+    if grep -q "AI OLAF TEAM - GLOBAL GIT IGNORE" "$GLOBAL_EXCLUDES"; then
+        awk '/^# >>> AI OLAF TEAM - GLOBAL GIT IGNORE/{skip=1; next}
+             skip && /^# <<< AI OLAF TEAM - GLOBAL GIT IGNORE/{skip=0; next}
+             !skip{print}' "$GLOBAL_EXCLUDES" > "$GLOBAL_EXCLUDES.olaf-tmp" && mv "$GLOBAL_EXCLUDES.olaf-tmp" "$GLOBAL_EXCLUDES"
     fi
+    {
+        echo "# >>> AI OLAF TEAM - GLOBAL GIT IGNORE (DO NOT COMMIT) >>>"
+        echo ".olaf/"
+        echo "# <<< AI OLAF TEAM - GLOBAL GIT IGNORE <<<"
+    } >> "$GLOBAL_EXCLUDES"
+    echo -e "${COLOR_GREEN}✓ Git Global Ignore Yapılandırıldı:${COLOR_RESET} $GLOBAL_EXCLUDES (Tüm projelerde .olaf/ otomatik hariç tutulur)"
 fi
 
 echo -e "\n${COLOR_GREEN}${COLOR_BOLD}🎉 TEBRİKLER! Kurulum başarıyla tamamlandı.${COLOR_RESET}"
