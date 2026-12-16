@@ -7,6 +7,25 @@ Sürüm yayınlama: `VERSION` dosyasını artırın ve aynı numarayla aşağıy
 
 ## [Yayınlanmadı]
 
+## [2.6.0] - 2026-12-16
+
+Gerçek bir projede (Godot 4.7 oyunu, Claude Code ve kendi ajan çerçevesi kurulu) yapılan denemede çıkan sorunlar.
+
+### Eklendi
+- **Oyun motoru paketleri:** `godot`, `unity`, `unreal` (`stacks/`). `project.godot`, `ProjectSettings/ProjectVersion.txt` ve `*.uproject` ile otomatik bulunur; paketler oyun projesinde ajan rollerini de söyler (@backend = oyun mantığı, @frontend = sahne ve arayüz).
+- **`game` profili** (10 ajan; @db, @realtime, @mobile, @security, @legal, @reporter yok). Oyun motoru bulunan projede önerilir.
+- `olaf-doctor`: projede kendi `CLAUDE.md` dosyası varken Olaf'ın Claude Code'a görünmediğini bulur; `--fix` `CLAUDE.local.md` işaretçisini yazar.
+
+### Düzeltildi
+- **Projede `CLAUDE.md` varken Olaf Claude Code'da görünmüyordu:** Claude Code o durumda `AGENTS.md`'yi okumaz. `--ide claude` seçilmediyse işaretçi git'e girmeyen `CLAUDE.local.md` dosyasına da yazılır; izlenen `CLAUDE.md` değişmez.
+- Kaynak dosya sayımı GDScript (`.gd`) dosyalarını saymıyor, başka yapay zekâ araçlarının klasörlerini (`.claude/`, `.cursor/`, `.agents/`, `.gemini/`) sayıyordu.
+- Godot/Unity C# projelerindeki `.csproj`/`.sln` dosyası .NET (ASP.NET) backend kurallarını yüklüyordu.
+- Kurulum sonu "sıradaki adım" mesajı yalnızca Antigravity ve VS Code'u anıyordu.
+
+### Değişti
+- `OLAF.md` 5. kural: projenin kendi talimatları (CLAUDE.md, README, katkı kuralları, mevcut ajan çerçeveleri) Olaf'tan önce gelir.
+- `/olaf-train`: önce projenin kendi belgelerini okur ve kopyalamak yerine özetleyip yolunu yazar; projeye uymayan brain bölümlerini ve ajanları "Yok / kullanılmaz" diye geçer.
+
 ## [2.5.0] - 2026-12-15
 
 ### Eklendi

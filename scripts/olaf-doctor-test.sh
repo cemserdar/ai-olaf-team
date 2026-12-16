@@ -129,6 +129,16 @@ for impl in "${IMPLS[@]}"; do
     new_repo "e-$impl"; cd "$WORK/e-$impl" || exit 1
     out="$(run_doctor "$impl" 2>&1)"; rc=$?
     check "kurulu olmayan proje: rc=1 ve olaf-init önerisi" '[ $rc -eq 1 ] && echo "$out" | grep -q "kurulu değil. Kurmak için: olaf-init"'
+
+    echo "== [$impl] F. Sonradan eklenen CLAUDE.md (Claude Code AGENTS.md'yi okumaz) =="
+    new_repo "f-$impl"; cd "$WORK/f-$impl" || exit 1
+    run_init "$impl" > /dev/null 2>&1
+    printf '# Proje kuralları\n' > CLAUDE.md
+    out="$(run_doctor "$impl" 2>&1)"
+    check "CLAUDE.md uyarısı verildi" 'echo "$out" | grep -q "Claude Code AGENTS.md.yi okumaz"'
+    run_doctor "$impl" --fix > /dev/null 2>&1
+    out="$(run_doctor "$impl" 2>&1)"
+    check "onarım CLAUDE.local.md yazdı, uyarı kalktı" 'grep -qF "AI OLAF TEAM (olaf-init" CLAUDE.local.md && ! echo "$out" | grep -q "AGENTS.md.yi okumaz" && [ "$(cat CLAUDE.md)" = "# Proje kuralları" ]'
 done
 
 if [ ${#IMPLS[@]} -eq 2 ]; then

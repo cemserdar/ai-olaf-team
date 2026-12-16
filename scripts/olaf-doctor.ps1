@@ -289,7 +289,7 @@ if (Test-Path -LiteralPath $managed) {
     foreach ($p in (Read-Lines $managed)) {
         if (-not $p) { continue }
         if (-not (Test-Path -LiteralPath $p)) { $bridgeBad += "$p (yok)"; continue }
-        if (@("AGENTS.md", "CLAUDE.md", "GEMINI.md", ".github/copilot-instructions.md") -contains $p) {
+        if (@("AGENTS.md", "CLAUDE.md", "CLAUDE.local.md", "GEMINI.md", ".github/copilot-instructions.md") -contains $p) {
             if (-not ([System.IO.File]::ReadAllText((Join-Path $Root $p), [System.Text.Encoding]::UTF8)).Contains($markBegin)) { $bridgeBad += "$p (Olaf bloğu silinmiş)" }
         }
     }
@@ -297,6 +297,31 @@ if (Test-Path -LiteralPath $managed) {
     else { Ok "IDE köprüleri yerinde (ide=$(Get-Kv $configFile 'ide'))" }
 } else {
     Warn ".olaf/managed-paths yok (köprüler denetlenemiyor)"; Mark "init"
+}
+
+# --- Claude Code: projede CLAUDE.md varsa AGENTS.md okunmaz
+if (In-List "agents" (Get-Kv $configFile "ide")) {
+    $markEnd = "<!-- <<< AI OLAF TEAM <<< -->"
+    $ownClaude = $false
+    foreach ($rel in @("CLAUDE.md", ".claude/CLAUDE.md")) {
+        $f = Join-Path $Root $rel
+        if (-not (Test-Path -LiteralPath $f)) { continue }
+        $t = [System.IO.File]::ReadAllText($f, [System.Text.Encoding]::UTF8)
+        $bi = $t.IndexOf($markBegin)
+        if ($bi -ge 0) {
+            $ei = $t.IndexOf($markEnd, $bi)
+            if ($ei -ge 0) { $t = $t.Substring(0, $bi) + $t.Substring($ei + $markEnd.Length) } else { $t = $t.Substring(0, $bi) }
+        }
+        if ($t.Trim() -ne "") { $ownClaude = $true }
+    }
+    $hasBlock = $false
+    foreach ($rel in @("CLAUDE.md", "CLAUDE.local.md")) {
+        $f = Join-Path $Root $rel
+        if ((Test-Path -LiteralPath $f) -and ([System.IO.File]::ReadAllText($f, [System.Text.Encoding]::UTF8)).Contains($markBegin)) { $hasBlock = $true }
+    }
+    if ($ownClaude -and -not $hasBlock) {
+        Warn "Projede CLAUDE.md var: Claude Code AGENTS.md'yi okumaz, Olaf görünmez (onarım CLAUDE.local.md'ye işaretçi yazar)"; Mark "init"
+    }
 }
 
 # --- Claude Code ayar dosyası (yalnızca --ide claude)

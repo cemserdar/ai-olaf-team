@@ -39,7 +39,7 @@ function Show-OlafHelp {
     Write-Host "  vscode      .vscode/tasks.json içinde 'olaf-init' görevi"
     Write-Host ""
     Write-Host "--profile (yalnızca gereken ajanları kur; @pm her zaman kurulur):"
-    Write-Host "  full (varsayılan), web, mobile, backend, minimal  — tanımlar: core/profiles.conf"
+    Write-Host "  full (varsayılan), web, mobile, backend, game, minimal  — tanımlar: core/profiles.conf"
     Write-Host "--agents pm,backend,qa   Ajanları tek tek seç (profil yerine)"
     Write-Host "--add legal,reporter     Mevcut seçime ajan ekle"
     Write-Host "--remove realtime        Mevcut seçimden ajan çıkar (öğrenilmiş hafızası silinmez)"
@@ -567,9 +567,10 @@ $sourceExtensions = @(
     "*.py", "*.go", "*.rs", "*.php", "*.rb",
     "package.json", "pom.xml", "build.gradle*", "settings.gradle*", "*.csproj", "*.sln",
     "AndroidManifest.xml", "pubspec.yaml", "Cargo.toml", "go.mod", "requirements.txt",
-    "Pipfile", "pyproject.toml", "composer.json", "Gemfile"
+    "Pipfile", "pyproject.toml", "composer.json", "Gemfile",
+    "*.gd", "project.godot", "*.uproject"
 )
-$excludeDirSet = @(".olaf", ".git", "node_modules", "bin", "obj", ".vs", "dist", "build", ".next", ".nuxt", "vendor", ".gradle", ".idea", "Pods", ".dart_tool")
+$excludeDirSet = @(".olaf", ".git", "node_modules", "bin", "obj", ".vs", "dist", "build", ".next", ".nuxt", "vendor", ".gradle", ".idea", "Pods", ".dart_tool", ".godot", ".claude", ".cursor", ".agents", ".gemini")
 
 $srcFiles = @()
 
@@ -815,14 +816,14 @@ function Get-StackAlias([string]$name) {
 function Test-StackManifestName([string]$n) {
     foreach ($p in @("*.csproj", "*.fsproj", "*.sln", "pom.xml", "build.gradle", "build.gradle.kts", "package.json", "pyproject.toml",
                      "requirements*.txt", "Pipfile", "setup.py", "manage.py", "go.mod", "Cargo.toml", "composer.json", "Gemfile",
-                     "pubspec.yaml", "project.pbxproj", "Package.swift")) {
+                     "pubspec.yaml", "project.pbxproj", "Package.swift", "project.godot", "*.uproject", "ProjectVersion.txt")) {
         if ($n -clike $p) { return $true }
     }
     return $false
 }
 # Projenin kök ve 3 alt klasör derinliğindeki manifest dosyalarından teknolojileri bulur
 function Get-DetectedStacks {
-    $prune = @("node_modules", ".git", ".olaf", "vendor", "dist", "build", "bin", "obj", "Pods", ".venv", "venv", ".dart_tool", ".gradle", "target")
+    $prune = @("node_modules", ".git", ".olaf", "vendor", "dist", "build", "bin", "obj", "Pods", ".venv", "venv", ".dart_tool", ".gradle", "target", ".godot", "Library", ".claude")
     $has = New-Object System.Collections.Generic.List[string]
     $queue = New-Object System.Collections.Generic.Queue[object]
     $queue.Enqueue(@($targetDir, 0))
@@ -865,6 +866,9 @@ function Get-DetectedStacks {
             elseif ($n -ceq "Gemfile") { $add += "ruby" }
             elseif ($n -ceq "pubspec.yaml") { if ($c.Contains("flutter")) { $add += "flutter" } }
             elseif ($n -ceq "project.pbxproj" -or $n -ceq "Package.swift") { $add += "ios-xcode" }
+            elseif ($n -ceq "project.godot") { $add += "godot" }
+            elseif ($n -clike "*.uproject") { $add += "unreal" }
+            elseif ($n -ceq "ProjectVersion.txt") { if ((Split-Path -Leaf $item[0]) -ceq "ProjectSettings") { $add += "unity" } }
             foreach ($a in $add) { if (-not $has.Contains($a)) { $has.Add($a) } }
         }
     }
@@ -873,6 +877,8 @@ function Get-DetectedStacks {
         if ($has.Contains("android-gradle")) { $has.Add("android") }
         if ($has.Contains("ios-xcode")) { $has.Add("ios") }
     }
+    # Godot/Unity C# projelerindeki .csproj/.sln oyun motorunundur: .NET (ASP.NET) backend kuralları yüklenmez
+    if ($has.Contains("godot") -or $has.Contains("unity")) { [void]$has.Remove("dotnet") }
     return (@($stkIds | Where-Object { $has.Contains($_) }) -join ",")
 }
 # Virgüllü listeyi temizler: küçük harf, takma adlar, tekrarlar; bilinenler katalog sırasıyla, bilinmeyenler sonda
@@ -1060,6 +1066,18 @@ function Remove-OlafBlock([string]$file) {
     } else {
         [System.IO.File]::WriteAllText($file, $rest, $utf8NoBom)
     }
+}
+
+# Projenin kendi CLAUDE.md dosyası var mı (Olaf bloğu dışında içerik)?
+function Test-OwnClaudeMd {
+    foreach ($rel in @("CLAUDE.md", ".claude/CLAUDE.md")) {
+        $f = Join-Path $targetDir $rel
+        if (-not (Test-Path -LiteralPath $f)) { continue }
+        $text = Read-TextFile $f
+        if ($text.Contains($olafMarkBegin)) { $text = Remove-MarkedBlock $text $olafMarkBegin $olafMarkEnd }
+        if ($text.Trim() -ne "") { return $true }
+    }
+    return $false
 }
 
 # Bir köprü dosyasına işaretçi bloğunu yazar (kullanıcının kendi içeriği korunur)
@@ -1430,6 +1448,15 @@ foreach ($key in $pointerTargets.Keys) {
     }
 }
 Remove-DirIfEmpty (Join-Path $targetDir ".github")
+# Claude Code, projede CLAUDE.md varken AGENTS.md'yi okumaz. -Ide claude seçilmediyse işaretçi
+# git'e girmeyen CLAUDE.local.md dosyasına yazılır (izlenen CLAUDE.md'ye dokunulmaz).
+$claudeLocalNote = $false
+if (($ideList -contains "agents") -and ($ideList -notcontains "claude") -and (Test-OwnClaudeMd)) {
+    Write-Pointer "CLAUDE.local.md"
+    $claudeLocalNote = $true
+} else {
+    Remove-OlafBlock (Join-Path $targetDir "CLAUDE.local.md")
+}
 
 if ($ideList -contains "antigravity") {
     Write-AntigravityWorkflows
@@ -1606,7 +1633,8 @@ if (-not $installedAt) { $installedAt = $currentDate }
 
 # Proje türüne göre profil önerisi (yalnızca bilgi; seçimi değiştirmez)
 $suggestedProfile = ""
-if ($isBrownfield) {
+if ($isBrownfield -and (@($stackCsv -split ",") | Where-Object { @("godot", "unity", "unreal") -contains $_ })) { $suggestedProfile = "game" }
+elseif ($isBrownfield) {
     if ($detectedStack -match "Mobil") { $suggestedProfile = "mobile" }
     elseif ($detectedStack -match "Web: |Angular|Vue") { $suggestedProfile = "web" }
     elseif ($detectedStack -match "Backend|Java|Python") { $suggestedProfile = "backend" }
@@ -1633,6 +1661,9 @@ $bridgeSummary = @($managedPaths | ForEach-Object {
 } | Select-Object -Unique) -join " "
 if (-not $bridgeSummary) { $bridgeSummary = "yok" }
 Write-Host "🌉 Kök Köprüler    : $cCyan$bridgeSummary$cReset (-Ide $Ide)"
+if ($claudeLocalNote) {
+    Write-Host "   ${cCyan}Projede CLAUDE.md var: Claude Code AGENTS.md'yi okumadığı için Olaf işaretçisi CLAUDE.local.md'ye yazıldı (git'e girmez). Alt ajanlar ve /pm komutu için: olaf-init --ide agents,claude$cReset"
+}
 if ($stackCsv) {
     Write-Host "🧩 Teknoloji       : $cCyan$stackLabel$cReset ($stackMode; değiştirmek için: olaf-init --stack <liste>)"
     if ($stackNoPack) { Write-Host "   ${cYellow}Paketi olmayan teknoloji: $stackNoPack (ajanlar genel kurallarla çalışır)$cReset" }
@@ -1650,12 +1681,12 @@ if ($suggestedProfile -and $selectedProfile -eq "full") {
 
 if ($isBrownfield) {
     Write-Host "`n$cBold$cYellow👉 SIRADAKİ ADIM (ÖNEMLİ):$cReset"
-    Write-Host "Projenizde mevcut kodlar tespit edildi! Lütfen Antigravity veya VS Code sohbetinde:"
+    Write-Host "Projenizde mevcut kodlar tespit edildi! Yapay zekâ sohbetinizde (Claude Code, Antigravity, Cursor, VS Code...):"
     Write-Host "   $cBold$cCyan/olaf-train$cReset"
     Write-Host "komutunu çalıştırarak kurulu ajanların projeyi öğrenmesini sağlayın.`n"
 } else {
     Write-Host "`n$cBold$cGreen👉 SIRADAKİ ADIM:$cReset"
-    Write-Host "Sıfırdan proje geliştirme hazır! Antigravity veya VS Code sohbetinde:"
+    Write-Host "Sıfırdan proje geliştirme hazır! Yapay zekâ sohbetinizde (Claude Code, Antigravity, Cursor, VS Code...):"
     if (-not $stackCsv) {
         Write-Host "   $cBold$cCyan/stack [projeyi bir cümleyle anlatın]$cReset  (teknoloji ve mimari önerisi; istediğiniz teknolojiyi de yazabilirsiniz)"
     }

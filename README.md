@@ -276,6 +276,8 @@ Ek IDE köprüleri isteğe bağlıdır ve `--ide` ile seçilir (Windows'ta `-Ide
 | `vscode` | `.vscode/tasks.json` | VS Code'da "Olaf Team: Projeyi Tara ve Güncelle" görevi |
 | `all` / `none` | hepsi / hiçbiri | `none` ile proje kökünde hiçbir dosya oluşmaz |
 
+> **Projede zaten `CLAUDE.md` varsa:** Claude Code bu durumda `AGENTS.md`'yi okumaz. `--ide claude` seçilmediyse `olaf-init` Olaf yönlendirmesini git'e girmeyen `CLAUDE.local.md` dosyasına da yazar; izlenen `CLAUDE.md` dosyanıza dokunulmaz. `olaf-doctor` bu durumu denetler ve onarır.
+
 ```bash
 olaf-init                              # yalnızca .olaf/ + AGENTS.md
 olaf-init --ide agents,antigravity     # Antigravity slash komutlarıyla birlikte
@@ -295,6 +297,7 @@ Yerel formattaki dosyalar (`.claude/`, `.gemini/agents/`, `.agents/skills/`) yal
 | `web` | pm, architect, ba, backend, db, frontend, uiux, security, devops, qa, refactor, docs |
 | `mobile` | pm, architect, ba, backend, db, mobile, uiux, security, qa, refactor, docs |
 | `backend` | pm, architect, ba, backend, db, realtime, security, devops, qa, refactor, docs |
+| `game` | pm, architect, ba, backend, frontend, uiux, qa, refactor, devops, docs (oyun motoru bulununca önerilir) |
 | `minimal` | pm, architect, backend, qa, docs |
 
 ```bash
@@ -315,6 +318,7 @@ Ajanların ana dosyaları (DNA) hiçbir teknolojiye bağlı değildir: SOLID, N+
 | Backend | `dotnet`, `java` (Spring), `node` (Express/NestJS/Fastify), `python` (FastAPI/Django/Flask), `go`, `php` (Laravel/Symfony), `ruby` (Rails), `rust` |
 | Web | `react` (Next.js), `angular`, `vue` (Nuxt), `svelte` (SvelteKit) |
 | Mobil | `flutter`, `react-native` (Expo), `android` (Kotlin/Compose), `ios` (Swift/SwiftUI) |
+| Oyun | `godot` (GDScript/C#), `unity` (C#), `unreal` (C++/Blueprint); `project.godot`, `ProjectSettings/ProjectVersion.txt`, `*.uproject` ile otomatik bulunur |
 
 ```bash
 olaf-init                         # teknolojiyi projeden otomatik bulur (package.json, pom.xml, go.mod, pubspec.yaml...; alt klasörler dahil)
@@ -561,7 +565,7 @@ Mevcut hook'ların korunduğunu ve lint hatası anında commit'in durduğunu ken
 │   ├── OLAF.md                     # Ana orkestrasyon protokolü (projede .olaf/OLAF.md olur)
 │   ├── agents.tsv                  # Ajan kataloğu: etiket, rol, kısa açıklama, model katmanı (tek kaynak)
 │   ├── models.conf                 # Model katmanlarının araç karşılıkları (Claude: haiku/sonnet/opus, Gemini: flash-lite/flash/pro)
-│   ├── profiles.conf               # Kurulum profilleri (full, web, mobile, backend, minimal)
+│   ├── profiles.conf               # Kurulum profilleri (full, web, mobile, backend, game, minimal)
 │   └── rules/stack-advisor.md      # /stack için teknoloji ve mimari öneri tablosu
 ├── stacks/                         # Teknoloji paketleri: stacks.tsv + dotnet.md, node.md, python.md, react.md, flutter.md ...
 ├── workflows/                      # Antigravity & VS Code Slash (/komut) İş Akışları

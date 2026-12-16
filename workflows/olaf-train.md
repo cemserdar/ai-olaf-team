@@ -12,6 +12,7 @@ Projedeki tüm kodları, kütüphaneleri, mimari desenleri ve kuralları analiz 
 ## 📋 ADIM ADIM İCRA PROTOKOLÜ
 
 ### ADIM 1: KÖK DİZİN VE PROJE TÜRÜ TARAMASI
+0. **Önce projenin kendi belgelerini oku** (varsa): `README.md`, `CLAUDE.md`, `CONTRIBUTING.md`, mimari/devir belgeleri (ör. `architecture.md`, `docs/`). Bunlarda yazanı brain'e kopyalama; kısa özet ve dosya yolu yaz. Bu belgelerdeki kurallar (onay, test, commit) Olaf kurallarından önce gelir.
 1. Projenin kök dizinindeki konfigürasyon ve paket dosyalarını tara:
    - Önce `.olaf/config` içindeki `stack=` satırına bak (olaf-init'in tespit ettiği teknolojiler). Her ajanın teknolojiye özel kontrol listesi `.olaf/stack/<ajan>.md` içindedir; yalnızca onu oku.
    - Paket/manifest dosyaları: `package.json`, `*.csproj`/`*.sln`, `pom.xml`/`build.gradle`, `pyproject.toml`/`requirements.txt`, `go.mod`, `Cargo.toml`, `composer.json`, `Gemfile`, `pubspec.yaml`, `*.xcodeproj`
@@ -37,8 +38,10 @@ Tespit edilen bulguları `.olaf/memory/project-brain.md` içine tam metin olarak
 - Entity ve veritabanı şeması
 - Standart API yanıt formatları ve hata fırlatma modelleri
 - Docker, CI/CD ve çalışma ortamı değişkenleri
+- Projeye uymayan bölümleri (ör. oyunda `api`, `database`) uydurma; tek satırla "Yok" yaz.
 
 ### ADIM 4: KURULU AJANLARIN SKILL DOSYALARINI DİNAMİK OLARAK YAZ
+> **Projeye uymayan ajanlar:** Kurulu bir ajanın bu projede işi yoksa (ör. oyunda `@db`, `@realtime`, `@mobile`) skills dosyasına yalnızca "Bu projede kullanılmaz" yaz ve kullanıcıya uygun profili öner (ör. `olaf-init --profile game`).
 > **Ortak bilgi:** Tespit ettiğin her ana teknoloji için önce `.olaf/scripts/olaf-knowledge.sh search <teknoloji>` çalıştır; önceki projelerden gelen ve bu projede de geçerli olan kuralları skills dosyasına taşı (yalnızca bu projede doğrulayabildiklerini).
 > **Token bütçesi:** Ajanları tek tek işle. Her ajan için çekirdek DNA'ya ek olarak eğitim ekini (`.olaf/base-agents/train/<NN>-<agent>-agent.md`) oku; bu ek yalnızca eğitimde kullanılır. Her skills dosyası **en fazla 4 KB** olsun: örnek ve yer tutucu metin değil, yalnızca bu projede gözlenen kısa ve kesin kurallar yaz. Şablondaki `## KEY:` başlıklarını koru (seçici sorgu bu başlıklarla çalışır).
 **Yalnızca `.olaf/agents.tsv` içinde listelenen (kurulu) ajanları işle**; listede olmayan ajanların maddelerini atla (profil ile kurulmamışlardır, token harcama). Her kurulu ajan için `.olaf/learned-skills/<agent>-skills.md` dosyasını aç ve ajanın ağzından o projeye özel öğrenilen kuralları yaz:

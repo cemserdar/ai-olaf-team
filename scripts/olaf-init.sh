@@ -33,7 +33,7 @@ print_help() {
     echo "  vscode      .vscode/tasks.json içinde 'olaf-init' görevi"
     echo ""
     echo "--profile (yalnızca gereken ajanları kur; @pm her zaman kurulur):"
-    echo "  full (varsayılan), web, mobile, backend, minimal  — tanımlar: core/profiles.conf"
+    echo "  full (varsayılan), web, mobile, backend, game, minimal  — tanımlar: core/profiles.conf"
     echo "--agents pm,backend,qa   Ajanları tek tek seç (profil yerine)"
     echo "--add legal,reporter     Mevcut seçime ajan ekle"
     echo "--remove realtime        Mevcut seçimden ajan çıkar (öğrenilmiş hafızası silinmez)"
@@ -497,8 +497,9 @@ SRC_COUNT=$(find . -maxdepth 10 -type f \( \
     -name "*.vue" -o -name "*.svelte" -o -name "package.json" -o \
     -name "pom.xml" -o -name "*.csproj" -o -name "*.sln" -o \
     -name "build.gradle" -o -name "build.gradle.kts" -o -name "AndroidManifest.xml" -o \
-    -name "pubspec.yaml" -o -name "Cargo.toml" -o -name "go.mod" -o -name "requirements.txt" \
-\) ! -path "*/.olaf/*" ! -path "*/.git/*" ! -path "*/node_modules/*" ! -path "*/bin/*" ! -path "*/obj/*" ! -path "*/build/*" ! -path "*/.gradle/*" 2>/dev/null | wc -l)
+    -name "pubspec.yaml" -o -name "Cargo.toml" -o -name "go.mod" -o -name "requirements.txt" -o \
+    -name "*.gd" -o -name "project.godot" -o -name "*.uproject" \
+\) ! -path "*/.olaf/*" ! -path "*/.git/*" ! -path "*/.claude/*" ! -path "*/.cursor/*" ! -path "*/.agents/*" ! -path "*/.gemini/*" ! -path "*/.godot/*" ! -path "*/node_modules/*" ! -path "*/bin/*" ! -path "*/obj/*" ! -path "*/build/*" ! -path "*/.gradle/*" 2>/dev/null | wc -l)
 
 IS_BROWNFIELD=false
 if [ "$SRC_COUNT" -gt 0 ]; then
@@ -685,10 +686,11 @@ stack_alias() {
 detect_stacks() {
     local files has=" " f
     files="$(find . -maxdepth 4 \( -name node_modules -o -name .git -o -name .olaf -o -name vendor -o -name dist -o -name build \
-        -o -name bin -o -name obj -o -name Pods -o -name .venv -o -name venv -o -name .dart_tool -o -name .gradle -o -name target \) -prune \
+        -o -name bin -o -name obj -o -name Pods -o -name .venv -o -name venv -o -name .dart_tool -o -name .gradle -o -name target -o -name .godot -o -name Library -o -name .claude \) -prune \
         -o -type f \( -name '*.csproj' -o -name '*.fsproj' -o -name '*.sln' -o -name pom.xml -o -name 'build.gradle' -o -name 'build.gradle.kts' \
         -o -name package.json -o -name pyproject.toml -o -name 'requirements*.txt' -o -name Pipfile -o -name setup.py -o -name manage.py \
-        -o -name go.mod -o -name Cargo.toml -o -name composer.json -o -name Gemfile -o -name pubspec.yaml -o -name project.pbxproj -o -name Package.swift \) -print 2>/dev/null)"
+        -o -name go.mod -o -name Cargo.toml -o -name composer.json -o -name Gemfile -o -name pubspec.yaml -o -name project.pbxproj -o -name Package.swift \
+        -o -name project.godot -o -name '*.uproject' -o -name ProjectVersion.txt \) -print 2>/dev/null)"
     [ -n "$files" ] || return 0
     add() { case "$has" in *" $1 "*) ;; *) has="$has$1 " ;; esac; }
     while IFS= read -r f; do
@@ -713,6 +715,9 @@ detect_stacks() {
             */Gemfile) add ruby ;;
             */pubspec.yaml) if grep -q 'flutter' "$f" 2>/dev/null; then add flutter; fi ;;
             */project.pbxproj|*/Package.swift) add ios-xcode ;;
+            */project.godot) add godot ;;
+            *.uproject) add unreal ;;
+            */ProjectSettings/ProjectVersion.txt) add unity ;;
         esac
     done <<< "$files"
     # Flutter ve React Native kendi android/ios klasörlerini taşır: yerel sayılmaz
@@ -721,6 +726,8 @@ detect_stacks() {
         *) case "$has" in *" android-gradle "*) add android ;; esac
            case "$has" in *" ios-xcode "*) add ios ;; esac ;;
     esac
+    # Godot/Unity C# projelerindeki .csproj/.sln oyun motorunundur: .NET (ASP.NET) backend kuralları yüklenmez
+    case "$has" in *" godot "*|*" unity "*) has="${has/ dotnet / }" ;; esac
     local id out=""
     for id in "${STK_IDS[@]}"; do
         case "$has" in *" $id "*) out="${out:+$out,}$id" ;; esac
@@ -904,6 +911,18 @@ strip_olaf_block() {
             rm -f -- "${file:?}"
         fi
     fi
+}
+
+# Projenin kendi CLAUDE.md dosyası var mı (Olaf bloğu dışında içerik)?
+has_own_claude_md() {
+    local f
+    for f in "$TARGET_DIR/CLAUDE.md" "$TARGET_DIR/.claude/CLAUDE.md"; do
+        [ -f "$f" ] || continue
+        if awk -v b="$OLAF_MARK_BEGIN" -v e="$OLAF_MARK_END" '$0==b{skip=1;next} skip&&$0==e{skip=0;next} !skip && /[^[:space:]]/{found=1} END{exit found?0:1}' "$f"; then
+            return 0
+        fi
+    done
+    return 1
 }
 
 # Bir köprü dosyasına işaretçi bloğunu yazar (kullanıcının kendi içeriği korunur)
@@ -1274,6 +1293,14 @@ for pair in "agents:AGENTS.md" "claude:CLAUDE.md" "gemini:GEMINI.md" "copilot:.g
     fi
 done
 rmdir "$TARGET_DIR/.github" 2>/dev/null || true
+# Claude Code, projede CLAUDE.md varken AGENTS.md'yi okumaz. --ide claude seçilmediyse işaretçi
+# git'e girmeyen CLAUDE.local.md dosyasına yazılır (izlenen CLAUDE.md'ye dokunulmaz).
+if ide_selected agents && ! ide_selected claude && has_own_claude_md; then
+    write_pointer "CLAUDE.local.md"
+    CLAUDE_LOCAL_NOTE=true
+else
+    strip_olaf_block "$TARGET_DIR/CLAUDE.local.md"
+fi
 
 if ide_selected antigravity; then
     write_antigravity_workflows
@@ -1445,6 +1472,9 @@ printf 'version=%s\ncommit=%s\ninstalled_at=%s\nupdated_at=%s\n' "$OLAF_VERSION"
 # Proje türüne göre profil önerisi (yalnızca bilgi; seçimi değiştirmez)
 SUGGESTED_PROFILE=""
 if [ "$IS_BROWNFIELD" = true ]; then
+    case ",$STACK_CSV," in *,godot,*|*,unity,*|*,unreal,*) SUGGESTED_PROFILE="game" ;; esac
+fi
+if [ "$IS_BROWNFIELD" = true ] && [ -z "$SUGGESTED_PROFILE" ]; then
     case "$DETECTED_STACK" in
         *Mobil*) SUGGESTED_PROFILE="mobile" ;;
         *"Web: "*|*Angular*|*Vue*) SUGGESTED_PROFILE="web" ;;
@@ -1478,6 +1508,9 @@ for p in "${MANAGED_PATHS[@]}"; do
     case " $BRIDGE_SUMMARY " in *" $p "*) ;; *) BRIDGE_SUMMARY="${BRIDGE_SUMMARY:+$BRIDGE_SUMMARY }$p" ;; esac
 done
 echo -e "🌉 Kök Köprüler    : ${COLOR_CYAN}${BRIDGE_SUMMARY:-yok}${COLOR_RESET} (--ide $IDE_ARG)"
+if [ "${CLAUDE_LOCAL_NOTE:-false}" = true ]; then
+    echo -e "   ${COLOR_CYAN}Projede CLAUDE.md var: Claude Code AGENTS.md'yi okumadığı için Olaf işaretçisi CLAUDE.local.md'ye yazıldı (git'e girmez). Alt ajanlar ve /pm komutu için: olaf-init --ide agents,claude${COLOR_RESET}"
+fi
 MODEL_OTHERS="$(config_get model.default)"
 if [ -n "$STACK_CSV" ]; then
     echo -e "🧩 Teknoloji       : ${COLOR_CYAN}$STACK_LABEL${COLOR_RESET} ($STACK_MODE; değiştirmek için: olaf-init --stack <liste>)"
@@ -1494,12 +1527,12 @@ fi
 
 if [ "$IS_BROWNFIELD" = true ]; then
     echo -e "\n${COLOR_YELLOW}${COLOR_BOLD}👉 SIRADAKİ ADIM (ÖNEMLİ):${COLOR_RESET}"
-    echo -e "Projenizde mevcut kodlar tespit edildi! Lütfen Antigravity veya VS Code sohbetinde:"
+    echo -e "Projenizde mevcut kodlar tespit edildi! Yapay zekâ sohbetinizde (Claude Code, Antigravity, Cursor, VS Code...):"
     echo -e "   ${COLOR_CYAN}${COLOR_BOLD}/olaf-train${COLOR_RESET}"
     echo -e "komutunu çalıştırarak kurulu ajanların projeyi öğrenmesini sağlayın."
 else
     echo -e "\n${COLOR_GREEN}${COLOR_BOLD}👉 SIRADAKİ ADIM:${COLOR_RESET}"
-    echo -e "Sıfırdan proje geliştirme hazır! Antigravity veya VS Code sohbetinde:"
+    echo -e "Sıfırdan proje geliştirme hazır! Yapay zekâ sohbetinizde (Claude Code, Antigravity, Cursor, VS Code...):"
     if [ -z "$STACK_CSV" ]; then
         echo -e "   ${COLOR_CYAN}${COLOR_BOLD}/stack [projeyi bir cümleyle anlatın]${COLOR_RESET}  (teknoloji ve mimari önerisi; istediğiniz teknolojiyi de yazabilirsiniz)"
     fi

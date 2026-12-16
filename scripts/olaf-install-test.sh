@@ -188,6 +188,37 @@ for impl in "${IMPLS[@]}"; do
     echo '{"name":"todo","scripts":{"start":"node server.js"}}' > package.json
     run_init "$impl" > out.log 2>&1
     check "bağımlılıksız Node projesi" 'grep -qx "stack=node" .olaf/config'
+    new_repo "k6-$impl"; cd "$WORK/k6-$impl" || exit 1
+    mkdir -p scripts .claude/engines/web && printf 'config_version=5\n' > project.godot
+    echo 'extends Node' > scripts/Main.gd && echo '<Project Sdk="Godot.NET.Sdk/4.7.0" />' > Game.csproj
+    echo '{"dependencies":{"react":"18"}}' > .claude/engines/web/package.json
+    run_init "$impl" > out.log 2>&1
+    check "Godot tespit edildi (.csproj .NET sayılmaz, .claude/ taranmaz)" 'grep -qx "stack=godot" .olaf/config'
+    check "Godot paketi @frontend ve @qa'ya" 'grep -q "^## Godot" .olaf/stack/frontend.md && grep -q "^## Godot" .olaf/stack/qa.md'
+    check "oyun projesine game profili önerildi" 'grep -q "olaf-init --profile game" out.log'
+    run_init "$impl" --profile game > out.log 2>&1
+    check "game profili 10 ajan, @db/@mobile yok" '[ "$(count .olaf/base-agents "*-agent.md")" = 10 ] && [ ! -f .olaf/base-agents/05-db-agent.md ] && [ ! -f .olaf/base-agents/08-mobile-agent.md ]'
+    new_repo "k7-$impl"; cd "$WORK/k7-$impl" || exit 1
+    mkdir -p ProjectSettings Assets/Scripts && echo "m_EditorVersion: 6000.0.1f1" > ProjectSettings/ProjectVersion.txt
+    echo 'class A {}' > Assets/Scripts/A.cs && echo '' > Assembly-CSharp.csproj && echo '{"FileVersion":3}' > Shooter.uproject
+    run_init "$impl" > out.log 2>&1
+    check "Unity + Unreal tespit edildi (.NET yok)" 'grep -qx "stack=unity,unreal" .olaf/config'
+
+    echo "== [$impl] L. Projede CLAUDE.md varken Claude Code köprüsü =="
+    new_repo "l-$impl"; cd "$WORK/l-$impl" || exit 1
+    printf '# Proje kuralları\n' > CLAUDE.md
+    git add CLAUDE.md && git -c user.email=t@t -c user.name=t commit -qm ilk
+    run_init "$impl" > out.log 2>&1
+    check "CLAUDE.local.md işaretçisi yazıldı" 'grep -qF "AI OLAF TEAM (olaf-init" CLAUDE.local.md && grep -q "CLAUDE.local.md" out.log'
+    check "izlenen CLAUDE.md değişmedi" '[ -z "$(git status --porcelain CLAUDE.md)" ] && [ "$(cat CLAUDE.md)" = "# Proje kuralları" ]'
+    check "CLAUDE.local.md git dışında" 'grep -qx "/CLAUDE.local.md" .git/info/exclude && [ -z "$(git status --porcelain CLAUDE.local.md)" ]'
+    run_init "$impl" --ide agents,claude > out.log 2>&1
+    check "--ide claude seçilince CLAUDE.local.md kalkar" '[ ! -f CLAUDE.local.md ] && grep -qF "AI OLAF TEAM (olaf-init" CLAUDE.md'
+    run_init "$impl" --ide agents > out.log 2>&1
+    check "yeniden agents: CLAUDE.md bloğu kalkar, CLAUDE.local.md döner" '[ "$(cat CLAUDE.md)" = "# Proje kuralları" ] && [ -f CLAUDE.local.md ]'
+    new_repo "l2-$impl"; cd "$WORK/l2-$impl" || exit 1
+    run_init "$impl" > out.log 2>&1
+    check "CLAUDE.md yoksa CLAUDE.local.md yazılmaz" '[ ! -f CLAUDE.local.md ]'
 
     echo "== [$impl] G. Hatalı girdi =="
     run_init "$impl" --profile yok > out.log 2>&1; rc=$?
