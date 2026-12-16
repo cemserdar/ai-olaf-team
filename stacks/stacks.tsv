@@ -18,3 +18,6 @@ flutter	mobile	Flutter / Dart
 react-native	mobile	React Native / Expo
 android	mobile	Android (Kotlin, Jetpack Compose)
 ios	mobile	iOS (Swift, SwiftUI)
+godot	game	Godot (GDScript / C#)
+unity	game	Unity (C#)
+unreal	game	Unreal Engine (C++ / Blueprint)

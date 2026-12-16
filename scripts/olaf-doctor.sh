@@ -266,7 +266,7 @@ if [[ -f "$O/managed-paths" ]]; then
         p="${p%$'\r'}"; [[ -z "$p" ]] && continue
         if [[ ! -e "$p" ]]; then BRIDGE_BAD+=("$p (yok)"); continue; fi
         case "$p" in
-            AGENTS.md|CLAUDE.md|GEMINI.md|.github/copilot-instructions.md)
+            AGENTS.md|CLAUDE.md|CLAUDE.local.md|GEMINI.md|.github/copilot-instructions.md)
                 grep -qF "$MARK_BEGIN" "$p" || BRIDGE_BAD+=("$p (Olaf bloğu silinmiş)") ;;
         esac
     done < "$O/managed-paths"
@@ -278,6 +278,19 @@ if [[ -f "$O/managed-paths" ]]; then
 else
     warn ".olaf/managed-paths yok (köprüler denetlenemiyor)"; mark init
 fi
+
+# --- Claude Code: projede CLAUDE.md varsa AGENTS.md okunmaz
+case ",$(kv "$CONFIG" ide)," in
+    *,agents,*)
+        own_claude=false
+        for f in CLAUDE.md .claude/CLAUDE.md; do
+            [[ -f "$f" ]] || continue
+            if awk -v b="$MARK_BEGIN" -v e="<!-- <<< AI OLAF TEAM <<< -->" '$0==b{skip=1;next} skip&&$0==e{skip=0;next} !skip&&/[^[:space:]]/{found=1} END{exit found?0:1}' "$f"; then own_claude=true; fi
+        done
+        if [[ "$own_claude" == true ]] && ! grep -qsF "$MARK_BEGIN" CLAUDE.md && ! grep -qsF "$MARK_BEGIN" CLAUDE.local.md; then
+            warn "Projede CLAUDE.md var: Claude Code AGENTS.md'yi okumaz, Olaf görünmez (onarım CLAUDE.local.md'ye işaretçi yazar)"; mark init
+        fi ;;
+esac
 
 # --- Claude Code ayar dosyası (yalnızca --ide claude)
 IDE_VAL="$(kv "$CONFIG" ide)"
