@@ -73,6 +73,8 @@ PLACEHOLDER='<(kullanıcının yapabildiği şey|ne|neden|koşul|davranış|tabl
 STAGES="taslak gereksinim-onaylı tasarım-onaylı görev-onaylı uygulamada doğrulandı"
 
 die() { echo "HATA: $2" >&2; exit "$1"; }
+# grep -q pipefail altında üreticiyi erken keser (SIGPIPE); has girdinin tamamını okur
+has() { grep "$@" >/dev/null; }
 stage_no() { local i=0 s; for s in $STAGES; do [ "$s" = "$1" ] && { echo "$i"; return; }; i=$((i + 1)); done; echo 0; }
 upper_id() { local s; s="$(printf '%s' "$1" | tr -d '`[:space:]')"; printf '%s%s' "$(printf '%s' "${s:0:1}" | tr '[:lower:]' '[:upper:]')" "${s:1}"; }
 
@@ -178,7 +180,7 @@ drift() {
     done
     while read -r id _; do
         [ -n "$id" ] || continue
-        ids_of "$f" | grep -qx "$id" || echo "$id silindi"
+        ids_of "$f" | has -x "$id" || echo "$id silindi"
     done < "$af"
 }
 all_drift() {
@@ -242,7 +244,7 @@ status_line() {
 # ---------------------------------------------------------------------- komutlar
 cmd_new() {
     [ -n "$ARG" ] || die 2 "spec adı gerekli: olaf-spec new <ad>"
-    printf '%s' "$ARG" | grep -Eq '^[a-z0-9][a-z0-9-]{0,40}$' || die 2 "spec adı küçük harf, rakam ve '-' olmalı (ör. sifre-sifirlama)."
+    printf '%s' "$ARG" | has -E '^[a-z0-9][a-z0-9-]{0,40}$' || die 2 "spec adı küçük harf, rakam ve '-' olmalı (ör. sifre-sifirlama)."
     SPEC="$ARG"; DIR="$SPECS/$SPEC"
     [ -e "$DIR" ] && die 4 "spec zaten var: $SPEC (aktif yapmak için: olaf-spec use $SPEC)"
     local tpl n src
@@ -325,7 +327,7 @@ cmd_show() {
     if [ -f "$DEC" ]; then
         k="$(grep -E '^- K-[0-9]+:' "$DEC" | sed 's/\r$//' | while IFS= read -r line; do
                 for r in $t $refs; do
-                    if printf '%s' "$line" | grep -Eq "(^|[^A-Za-z0-9_-])$r([^A-Za-z0-9_.-]|$)"; then echo "$line"; break; fi
+                    if printf '%s' "$line" | has -E "(^|[^A-Za-z0-9_-])$r([^A-Za-z0-9_.-]|$)"; then echo "$line"; break; fi
                 done
              done)"
         [ -n "$k" ] && { echo; echo "## Kararlar"; echo "$k"; }
@@ -345,7 +347,7 @@ cmd_check() {
     add_warn() { warns="$warns  ⚠ $1"$'\n'; }
     for f in "$REQ" "$DES" "$TSK"; do
         for id in $(ids_of "$f"); do
-            sec_text "$id" | grep -Eq "$PLACEHOLDER" && add_err "$id: şablon metni duruyor (<…> alanlarını doldur)"
+            sec_text "$id" | has -E "$PLACEHOLDER" && add_err "$id: şablon metni duruyor (<…> alanlarını doldur)"
         done
         dup="$(ids_of "$f" | sort | uniq -d | paste -sd, -)"
         [ -n "$dup" ] && add_err "$(basename "$f"): aynı kimlik birden fazla: $dup"
@@ -353,7 +355,7 @@ cmd_check() {
     st="$(stage_no "$(idx_get Aşama)")"
     [ -n "$(ids_of "$REQ")" ] || add_err "requirements.md: hiç R bölümü yok"
     for id in $(ids_of "$REQ"); do
-        sec_text "$id" | grep -Eq "^- $id\.[0-9]+:" || add_err "$id: kabul kriteri yok (- $id.1: … OLDUĞUNDA … YAPMALI)"
+        sec_text "$id" | has -E "^- $id\.[0-9]+:" || add_err "$id: kabul kriteri yok (- $id.1: … OLDUĞUNDA … YAPMALI)"
         n="$(words "$id")"; [ "$n" -le 150 ] || add_warn "$id: $n kelime (sınır 150)"
     done
     if [ "$st" -ge 1 ]; then [ -n "$(ids_of "$DES")" ] || add_err "design.md: hiç D bölümü yok"; fi
@@ -372,7 +374,7 @@ cmd_check() {
     if [ -n "$(ids_of "$TSK")" ]; then
         cov="$(for t in $(ids_of "$TSK"); do refs_of "$t" Bağlı; done | sort -u)"
         for id in $(ids_of "$REQ"); do
-            printf '%s\n' "$cov" | grep -qx "$id" || add_err "$id: hiçbir görev karşılamıyor"
+            printf '%s\n' "$cov" | has -x "$id" || add_err "$id: hiçbir görev karşılamıyor"
         done
     fi
     local d; d="$(all_drift)"
@@ -444,7 +446,7 @@ cmd_approve() {
     for w in $what; do
         local pat
         case "$w" in requirements) pat='^  ✗ (R-|requirements)' ;; design) pat='^  ✗ (D-|design)' ;; tasks) pat='^  ✗ (T-|tasks|R-[0-9]+: hiçbir görev)' ;; esac
-        if printf '%s\n' "$out" | grep -Eq "$pat"; then
+        if printf '%s\n' "$out" | has -E "$pat"; then
             printf '%s\n' "$out" | grep -E "$pat" >&2
             die 1 "$w onaylanamadı: önce yukarıdaki sorunları düzelt."
         fi
@@ -495,7 +497,7 @@ finish_task() {
     local t="$1" result="$2" nt
     set_field "$t" Sonuç "$result"
     set_field "$t" Durum Tamamlandı
-    board done "$t"
+    board "done" "$t"
     nt="$(next_task)"
     idx_set "Aktif görev" "${nt:--}"
     echo "✓ $t tamamlandı.${nt:+ Sıradaki: $nt (olaf-spec show --task $nt)}"
@@ -540,7 +542,7 @@ cmd_amend() {
     case "$id" in R-*|D-*) ;; *) die 2 "amend <R-02|D-api>" ;; esac
     sec_text "$id" >/dev/null 2>&1 || die 2 "bölüm bulunamadı: $id (yeni bölüm eklemek için doğrudan yaz; check 'yeni' olarak gösterir)"
     for t in $(ids_of "$TSK"); do
-        if refs_of "$t" Bağlı | grep -qx "$id"; then set_field "$t" Durum "Gözden geçir"; n=$((n + 1)); fi
+        if refs_of "$t" Bağlı | has -x "$id"; then set_field "$t" Durum "Gözden geçir"; n=$((n + 1)); fi
     done
     cur="$(idx_get 'Bekleyen değişiklik')"; case "$cur" in ""|-) cur="$id" ;; *" $id"*|"$id"*) ;; *) cur="$cur, $id" ;; esac
     idx_set "Bekleyen değişiklik" "$cur"

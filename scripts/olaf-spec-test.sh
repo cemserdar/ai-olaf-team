@@ -139,7 +139,7 @@ run_scenario() {
     edit 's/^- Doğrulama: echo kirik-test .* exit 3$/- Doğrulama: echo ok/' tasks.md
     step approve
     step verify T-02
-    step done T-03
+    step "done" T-03
     step amend R-03 --note "204 dönsün"
     step status
     step start T-03
@@ -149,7 +149,7 @@ run_scenario() {
     step approve
     step start T-03
     step verify T-03
-    step done T-03 --note "curl ile denendi"
+    step "done" T-03 --note "curl ile denendi"
     step close
     printf -- '- R-01.1: ✓ a\n- R-01.2: ✓ b\n- R-02.1: ✓ c\n- R-03.1: ✓ d\n' > "$P/.olaf/specs/etiket/dogrulama.md"
     step close

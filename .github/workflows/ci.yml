@@ -59,6 +59,9 @@ jobs:
       - name: Pano, ortak bilgi, token bütçesi, istatistik (bash ve pwsh karşılaştırılır)
         run: bash scripts/olaf-features-test.sh
 
+      - name: Spec ile geliştirme (olaf-spec; bash ve pwsh karşılaştırılır)
+        run: bash scripts/olaf-spec-test.sh
+
       - name: Ajan kalite testi altyapısı (/olaf-eval; örnek çözüm 100, boş çıktı ≤20, gerileme, token)
         run: bash evals/selftest.sh
 
@@ -105,6 +108,10 @@ jobs:
       - name: Pano, ortak bilgi, token bütçesi, istatistik (Windows PowerShell 5.1)
         shell: powershell
         run: ./.github/ci/smoke-features.ps1 -Exe powershell
+
+      - name: Spec ile geliştirme (Windows PowerShell 5.1)
+        shell: powershell
+        run: ./.github/ci/smoke-spec.ps1 -Exe powershell
 
       - name: olaf-doctor (Windows PowerShell 5.1)
         shell: powershell
