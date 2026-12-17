@@ -344,9 +344,19 @@ function Cmd-Show {
     Out-Line "# $($script:spec) / $t (aşama: $st)"
     Print-Sec $t
     $refs = @()
+    $short = @()
     foreach ($r in @(Refs-Of $t "Bağlı")) {
-        if (@(Sec-Text $r).Count -gt 0) { Print-Sec $r; $refs += $r }
-        else { Out-Line ""; Out-Line "## ${r}: (bulunamadı: olaf-spec check)" }
+        $rt = @(Sec-Text $r)
+        if ($rt.Count -eq 0) { Out-Line ""; Out-Line "## ${r}: (bulunamadı: olaf-spec check)"; continue }
+        $refs += $r
+        if ($r.StartsWith("R-")) {
+            # Gereksinimde yalnızca başlık ve kabul kriterleri; açıklama metni istenirse ayrıca okunur
+            $cp = '^- ' + [regex]::Escape($r) + '\.[0-9]+:'
+            Out-Line ""; Out-Line ($rt[0] -replace '^###', '##')
+            foreach ($l in $rt) { if ($l -cmatch $cp) { Out-Line $l } }
+            $other = @($rt | Select-Object -Skip 1 | Where-Object { $_ -cnotmatch $cp -and $_ -notmatch '^\s*$' })
+            if ($other.Count -gt 0) { $short += $r }
+        } else { Print-Sec $r }
     }
     if (Test-Path -LiteralPath $script:DEC) {
         $k = @()
@@ -361,6 +371,7 @@ function Cmd-Show {
     $rest = @(@(Ids-Of $script:REQ) + @(Ids-Of $script:DES) | Where-Object { $refs -cnotcontains $_ })
     Out-Line ""
     if ($rest.Count -gt 0) { Out-Line "(okunmadı: $($rest -join ', ') · gerekirse yalnızca birini: olaf-spec show <ID>)" }
+    if ($short.Count -gt 0) { Out-Line "(yalnızca kriterler gösterildi: $($short -join ', ') · açıklaması: olaf-spec show <R>)" }
 }
 
 # check: hataları ve uyarıları döndürür
@@ -387,6 +398,9 @@ function Get-Check {
         foreach ($r in (@(Refs-Of $t "Bağlı") + @(Refs-Of $t "Bağımlılık"))) { if (@(Sec-Text $r).Count -eq 0) { $errs.Add("${t}: kırık referans $r") } }
         if ((Field $t "Doğrulama") -eq "") { $warns.Add("${t}: Doğrulama alanı yok (komut ya da manuel)") }
         $n = Words $t; if ($n -gt 120) { $warns.Add("${t}: $n kelime (sınır 120)") }
+        # show --task maliyeti (görev + bağlı bölümler, ~3,2 bayt = 1 token)
+        $b = 0; foreach ($r in (@($t) + @(Refs-Of $t "Bağlı"))) { $x = @(Sec-Text $r); if ($x.Count -gt 0) { $b += $utf8.GetByteCount(($x -join "`n") + "`n") } }
+        $n = [math]::Floor(($b * 10 + 16) / 32); if ($n -gt 800) { $warns.Add("${t}: show --task ~$n token (hedef 800): görevi böl ya da daha az bölüme bağla") }
     }
     if (@(Ids-Of $script:TSK).Count -gt 0) {
         $cov = @(); foreach ($t in @(Ids-Of $script:TSK)) { $cov += @(Refs-Of $t "Bağlı") }

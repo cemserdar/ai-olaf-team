@@ -319,9 +319,17 @@ cmd_show() {
     st="$(idx_get Aşama)"
     echo "# $SPEC / $t (aşama: ${st:-taslak})"
     print_sec "$t"
+    local short=""
     for r in $(refs_of "$t" Bağlı); do
-        if sec_text "$r" >/dev/null 2>&1; then print_sec "$r"; refs="$refs $r"
-        else echo; echo "## $r: (bulunamadı: olaf-spec check)"; fi
+        if ! sec_text "$r" >/dev/null 2>&1; then echo; echo "## $r: (bulunamadı: olaf-spec check)"; continue; fi
+        refs="$refs $r"
+        case "$r" in
+            R-*)   # Gereksinimde yalnızca başlık ve kabul kriterleri; açıklama metni istenirse ayrıca okunur
+                echo; sec_text "$r" | head -n 1 | sed -E 's/^###/##/'
+                sec_text "$r" | grep -E "^- $r\.[0-9]+:" || true
+                [ "$(sec_text "$r" | sed 1d | grep -cvE "^- $r\.[0-9]+:|^[[:space:]]*$" || true)" -gt 0 ] && short="$short, $r" ;;
+            *) print_sec "$r" ;;
+        esac
     done
     # İlgili kararlar: görevi ya da bağlı bölümlerden birini anan K satırları
     if [ -f "$DEC" ]; then
@@ -337,6 +345,7 @@ cmd_show() {
              done | sed 's/, $//')"
     echo
     if [ -n "$rest" ]; then echo "(okunmadı: $rest · gerekirse yalnızca birini: olaf-spec show <ID>)"; fi
+    if [ -n "$short" ]; then echo "(yalnızca kriterler gösterildi: ${short#, } · açıklaması: olaf-spec show <R>)"; fi
 }
 
 # check: sorunları ve uyarıları toplar; ERR > 0 ise çıkış 1
@@ -370,6 +379,9 @@ cmd_check() {
         done
         [ -n "$(field "$t" Doğrulama)" ] || add_warn "$t: Doğrulama alanı yok (komut ya da manuel)"
         n="$(words "$t")"; [ "$n" -le 120 ] || add_warn "$t: $n kelime (sınır 120)"
+        # show --task maliyeti (görev + bağlı bölümler, ~3,2 bayt = 1 token)
+        n=0; for r in "$t" $(refs_of "$t" Bağlı); do n=$((n + $(sec_text "$r" 2>/dev/null | wc -c))); done
+        n=$(( (n * 10 + 16) / 32 )); [ "$n" -le 800 ] || add_warn "$t: show --task ~$n token (hedef 800): görevi böl ya da daha az bölüme bağla"
     done
     if [ -n "$(ids_of "$TSK")" ]; then
         cov="$(for t in $(ids_of "$TSK"); do refs_of "$t" Bağlı; done | sort -u)"
