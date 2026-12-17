@@ -852,7 +852,7 @@ cp -f "$OLAF_CENTRAL_DIR/workflows/"*.md "$TARGET_DIR/.olaf/workflows/"
 # Worktree, hafıza sorgu ve commit koruma betikleri: .olaf/scripts/
 mkdir -p "$TARGET_DIR/.olaf/scripts"
 for s in olaf-worktree.sh olaf-worktree.ps1 olaf-query-memory.sh olaf-query-memory.ps1 olaf-token-report.sh olaf-token-report.ps1 olaf-status.sh olaf-status.ps1 olaf-doctor.sh olaf-doctor.ps1 olaf-pre-commit-guard.sh \
-         olaf-board.sh olaf-board.ps1 olaf-budget.sh olaf-budget.ps1 olaf-knowledge.sh olaf-knowledge.ps1 olaf-stats.sh olaf-stats.ps1; do
+         olaf-board.sh olaf-board.ps1 olaf-budget.sh olaf-budget.ps1 olaf-knowledge.sh olaf-knowledge.ps1 olaf-stats.sh olaf-stats.ps1 olaf-spec.sh olaf-spec.ps1; do
     if [ -f "$OLAF_CENTRAL_DIR/scripts/$s" ]; then
         cp -f "$OLAF_CENTRAL_DIR/scripts/$s" "$TARGET_DIR/.olaf/scripts/$s"
     fi
@@ -1130,7 +1130,7 @@ CLAUDE_HOOKS_CONTENT='{
   "hooks": {
     "SessionStart": [
       {
-        "matcher": "startup|clear",
+        "matcher": "startup|clear|compact",
         "hooks": [
           {
             "type": "command",

@@ -21,7 +21,7 @@ Amaç: her mesajda ve her ajan çağrısında modele yalnızca o adım için ger
 
 ## Oturum devri (session handover)
 Sohbet uzadığında (yaklaşık 40 mesaj, IDE bağlam uyarısı, `[olaf-budget]` mesajı ya da yanıtlar yavaşladığında):
-1. `.olaf/memory/handover.md` dosyasını yaz (en fazla 300 kelime): hedef, biten işler, açık görevler (TASK no), alınan kararlar, sıradaki adım, açık dosyalar.
+1. `.olaf/memory/handover.md` dosyasını yaz (en fazla 300 kelime): hedef, biten işler, açık görevler (TASK no), alınan kararlar, sıradaki adım, açık dosyalar. Aktif spec varsa spec içeriğini değil yalnızca `olaf-spec status` satırını yaz.
 2. Kullanıcıya yeni bir sohbet açmasını öner. Yeni sohbet yalnızca bu dosyayı okuyarak devam eder.
 3. Yeni oturum devri okuduktan sonra dosyanın başına `<!-- okundu: TARİH -->` ekler; bir sonraki devirde dosyanın üzerine yazılır.
 

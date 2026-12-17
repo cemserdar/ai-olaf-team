@@ -7,6 +7,26 @@ Sürüm yayınlama: `VERSION` dosyasını artırın ve aynı numarayla aşağıy
 
 ## [Yayınlanmadı]
 
+## [2.7.0] - 2026-12-17
+
+### Eklendi
+- **`/spec` ile geliştirme:** Her iş `.olaf/specs/<ad>/` altında `requirements.md`, `design.md`, `tasks.md` ve `decisions.md` olarak yazılır. Gereksinim, tasarım ve görevler sırayla onaylanır (`/spec onayla`, `/spec onayla hepsi`); görevler onaylanmadan kod yazılmaz.
+- **`olaf-spec` betiği (sh ve ps1):** `new`, `status`, `show`, `check`, `approve`, `gate`, `start`, `verify`, `done`, `amend`, `board`, `close`, `archive`, `export`.
+  - Bölüm kimlikleri (`R-01`, `R-01.1`, `D-api`, `T-03`, `K-01`). `show --task T-03` yalnızca görevi, bağlı gereksinimlerin kriterlerini, bağlı tasarım bölümlerini ve ilgili kararları basar; okunmayanları tek satırda listeler.
+  - Onay parmak izi: onaydan sonra değişen, eklenen ya da silinen her bölüm `check` ve `status` satırında görünür ve kapıyı kapatır. Görev ilerlemesi (Durum, Sonuç) onayı bozmaz.
+  - `amend R-02`: yalnızca bağlı görevler "Gözden geçir" olur, diğerleri sürer; yalnızca değişen bölüm yeniden onaylanır.
+  - `verify T-03` görevin doğrulama komutunu çalıştırır; başarısızsa görev bitmez ve yalnızca son 15 satır gösterilir. `close`, her kabul kriteri `dogrulama.md`'de ✓ olmadan spec'i kapatmaz.
+  - `check`: izlenebilirlik (her R'yi bir görev karşılar, her görev bir R'ye bağlı), kırık referans, şablon metni, boyut sınırları ve `show --task` maliyeti (~800 token üstü uyarı).
+  - `board` görevleri `active-sprint.md` panosuna ekler; `start`/`verify`/`done` panoyu da günceller.
+- Şablonlar: `templates/spec-requirements|design|tasks|decisions-template.md`.
+- `scripts/olaf-spec-test.sh` (bash ve pwsh çıktıları ve ürettikleri dosyalar bayt bayt karşılaştırılır) ve Windows PowerShell 5.1 için `.github/ci/smoke-spec.ps1`.
+
+### Değişti
+- Claude Code oturum başlangıç kancası otomatik özetlemeden (compact) sonra da çalışır ve aktif spec varsa tek satırlık işaret basar. Mevcut kurulumlar `olaf-update` ile alır.
+- `OLAF.md` 6. kural: aktif spec varken onaysız kod yazılmaz; bağlam koptuğunda tahmin edilmez, `olaf-spec status` ile devam edilir (mesaj başına ~45 token).
+- `/pm` aktif spec varsa görevleri `tasks.md`'den alır; büyük işte `/spec` önerir. Görev brief'ine `Spec:` satırı, oturum devrine aktif spec satırı eklendi. `/olaf-compact` kapatılmış spec'leri arşivler. `olaf-status` aktif spec'i gösterir.
+
+
 ## [2.6.0] - 2026-12-16
 
 Gerçek bir projede (Godot 4.7 oyunu, Claude Code ve kendi ajan çerçevesi kurulu) yapılan denemede çıkan sorunlar.

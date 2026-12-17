@@ -52,6 +52,7 @@ Gereken tek şey `git`. Sadece komutları kurup projeye dokunmamak için bash'te
 | `.olaf/config` → `budget.limit=100000` | Oturum token bütçesi: uyarı, sınırda otomatik devir ve yeni sohbet önerisi | [Token bütçesi](#-15-token-b%C3%BCt%C3%A7esi-g%C3%B6rev-panosu-ortak-bilgi-ve-kullan%C4%B1m-istatisti%C4%9Fi) |
 | `.olaf/scripts/olaf-board.sh next --agent qa` | Ortak görev panosu: `claim`, `done`, `handoff`, `block` (paralel ajanlar aynı işi almaz) | [Görev panosu](#-15-token-b%C3%BCt%C3%A7esi-g%C3%B6rev-panosu-ortak-bilgi-ve-kullan%C4%B1m-istatisti%C4%9Fi) |
 | `.olaf/scripts/olaf-knowledge.sh search flutter` | Projeler arası ortak bilgi (`~/.olaf/knowledge/`) | [Ortak bilgi](#-15-token-b%C3%BCt%C3%A7esi-g%C3%B6rev-panosu-ortak-bilgi-ve-kullan%C4%B1m-istatisti%C4%9Fi) |
+| `/spec yeni <ad> "<amaç>"` | Spec ile geliştirme: gereksinim, tasarım ve görevler ayrı ayrı onaylanır, kod ancak sonra yazılır; bağlam koptuğunda ajan yalnızca kendi görevini okur | [Spec](#-17-spec-%C4%B0le-gel%C4%B0%C5%9Ft%C4%B0rme-spec) |
 | `.olaf/scripts/olaf-stats.sh` | Ajan başına gerçek token kullanımı (Claude Code kayıtları) ve görev dağılımı | [İstatistik](#-15-token-b%C3%BCt%C3%A7esi-g%C3%B6rev-panosu-ortak-bilgi-ve-kullan%C4%B1m-istatisti%C4%9Fi) |
 
 ---
@@ -73,6 +74,7 @@ Gereken tek şey `git`. Sadece komutları kurup projeye dokunmamak için bash'te
 14. [📊 Sektör Standartlarında Raporlama Motoru (/report & @reporter)](#-14-sekt%C3%B6r-standartlar%C4%B1nda-raporlama-motoru-report--reporter)
 15. [⏱️ Token Bütçesi, Görev Panosu, Ortak Bilgi ve Kullanım İstatistiği](#-15-token-b%C3%BCt%C3%A7esi-g%C3%B6rev-panosu-ortak-bilgi-ve-kullan%C4%B1m-istatisti%C4%9Fi)
 16. [🧪 Ajan Çıktı Kalitesi Testleri](#-16-ajan-%C3%A7%C4%B1kt%C4%B1-kalitesi-testleri)
+17. [📐 Spec ile Geliştirme (/spec)](#-17-spec-%C4%B0le-gel%C4%B0%C5%9Ft%C4%B0rme-spec)
 
 ---
 
@@ -469,6 +471,7 @@ Antigravity IDE ve VS Code içinde doğrudan kullanabileceğiniz hazır slash ko
 | **`/orchestrate-parallel`** | Bağımsız işleri izole Git Worktree alanlarında paralel çalıştırır, `@devops` ile test kapısından geçirip Squash Merge eder. | `@pm`, `@devops`, `@architect` ve atanan paralel ajanlar |
 | **`/context-handover`** | Her ajan çağrısını temiz context brief'i, dosya kapsamı kısıtı ve çıktı manifestosu ile yönetir; bağlam kirliliğini sıfırlar. Sohbet uzayınca oturum devri yazar ve yeni sohbet önerir. | `@pm` ve atanan tüm uzman ajanlar |
 | **`/olaf-compact`** | Hafıza dosyalarını boyut bütçesine indirir, biten görevleri arşive taşır. | `@pm` |
+| **`/spec [iş]`** | İşi önce `requirements.md`, `design.md`, `tasks.md` olarak yazar; her aşama onayınızla geçer, görevler onaylanmadan kod yazılmaz (bölüm 17). | `@ba`, `@architect`, `@pm`, `@qa` ve atanan ajanlar |
 | **`/olaf-eval [görev]`** | Ajanlara sabit görevler yaptırıp çıktı kalitesini ve token kullanımını ölçer, önceki çalıştırmayla karşılaştırır (bölüm 16). | `@pm`, `@backend`, `@security`, `@docs` ve ekip |
 
 ---
@@ -603,6 +606,8 @@ Mevcut hook'ların korunduğunu ve lint hatası anında commit'in durduğunu ken
 │   ├── olaf-budget.sh / .ps1       # Oturum token bütçesi ve Claude Code kancaları (uyarı, otomatik devir)
 │   ├── olaf-knowledge.sh / .ps1    # Projeler arası ortak bilgi (~/.olaf/knowledge)
 │   ├── olaf-stats.sh / .ps1        # Ajan başına gerçek token kullanımı ve görev dağılımı
+│   ├── olaf-spec.sh / .ps1         # Spec ile geliştirme: onay kapıları, görev bazlı okuma, doğrulama (/spec)
+│   ├── olaf-spec-test.sh           # Spec senaryosu (bash ve PowerShell karşılaştırılır)
 │   ├── olaf-features-test.sh       # Pano, bütçe, ortak bilgi ve istatistik testleri (bash ve PowerShell karşılaştırılır)
 │   ├── olaf-pre-commit-guard.sh    # Pre-commit kancasının çağırdığı Olaf koruma betiği (.olaf/scripts/ içine kopyalanır)
 │   ├── install-global-alias.ps1    # Windows: PowerShell Profiline ve PATH'e 'olaf-init' ekleyen sihirbaz
@@ -939,3 +944,41 @@ Bir görevde 10 puandan fazla düşüş `KALİTE DÜŞTÜ` olarak, %30'dan fazla
 <p align="center">
   <b>AI Olaf Team</b> ile projelerinizde hız, kalite ve kurumsal mimari disiplini her an yanınızda! 🎯
 </p>
+
+---
+
+## 📐 17. SPEC İLE GELİŞTİRME (`/spec`)
+
+Büyük bir işte kod yazılmadan önce ne yapılacağı yazılır ve onaylanır. Her iş `.olaf/specs/<ad>/` altında dört dosyadır; her bölümün kimliği vardır:
+
+| Dosya | İçerik | Kimlik | Kim yazar |
+| :--- | :--- | :--- | :--- |
+| `requirements.md` | Gereksinimler ve kabul kriterleri (`<koşul> OLDUĞUNDA sistem <davranış> YAPMALI`) | `R-01`, kriter `R-01.1` | `@ba` |
+| `design.md` | Veri, API, ekran, hata tasarımı | `D-veri`, `D-api` | `@architect` |
+| `tasks.md` | Görevler: ajan, bağlı R/D, bağımlılık, doğrulama komutu | `T-01` | `@pm` |
+| `decisions.md` | Tekrar sorulmaması gereken kararlar | `K-01` | karar veren ajan |
+
+**Akış:** `/spec yeni etiketler "Görevlere etiket"` → gereksinimler → **onay** → tasarım → **onay** → görevler → **onay** (`/spec onayla hepsi` ile tek seferde) → ajanlar görevleri panodan alır → her görev kendi testiyle doğrulanır (`olaf-spec verify T-03`) → `@qa` her kabul kriterini `dogrulama.md`'ye işler → `olaf-spec close`.
+
+**Kapı:** Görevler onaylanmadan ya da onaydan sonra bir bölüm sessizce değiştiyse `olaf-spec start` çıkış 5 verir; ajan koda geçmez. Değişiklik gerekirse `/spec değiştir R-02`: yalnızca R-02'ye bağlı görevler durur, siz yalnızca o bölümü yeniden onaylarsınız.
+
+**Bağlam koptuğunda (düşük token):** Ajan spec'in tamamını okumaz, basamak basamak gider:
+
+| Ne zaman | Ne okunur | Örnek boyut* |
+| :--- | :--- | :--- |
+| Oturum başı, `/clear`, otomatik özetleme (Claude Code kancası) | Tek satır: aşama ve sıradaki görev | ~55 token |
+| "Nerede kalmıştık" (`olaf-spec status`) | Aynı satır | ~40 token |
+| Göreve başlarken (`olaf-spec show --task T-03`) | Görev + bağlı R'lerin kriterleri + bağlı D'ler + ilgili kararlar | ~450-850 token |
+| Bir ayrıntı unutulunca (`olaf-spec show R-01.2`) | Tek bölüm ya da tek kriter | ~60-200 token |
+| Yalnızca spec yazılırken | Tam dosya | spec'in tamamı ~2.200 token |
+
+\* todo-demo örnek projesinde 5 gereksinim, 4 tasarım bölümü ve 6 görevlik bir spec ile ölçüldü (~3,2 bayt = 1 token tahmini). `olaf-spec check`, `show --task` çıktısı ~800 tokeni aşan görev için "görevi böl" uyarısı verir.
+
+```bash
+.olaf/scripts/olaf-spec.sh status --all        # tüm spec'ler ve aşamaları
+.olaf/scripts/olaf-spec.sh check               # izlenebilirlik, kırık referans, boyut, onay sonrası değişiklik
+.olaf/scripts/olaf-spec.sh show --criteria     # yalnızca kabul kriterleri (@qa)
+.olaf/scripts/olaf-spec.sh export              # docs/specs/<ad>/ altına kopyala (git'e girer)
+```
+
+Ayrıntı: [`workflows/spec.md`](workflows/spec.md). Spec'ler `.olaf/` içinde olduğu için commit edilmez; ekip görsün isterseniz `export` kullanın.

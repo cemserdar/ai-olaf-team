@@ -186,6 +186,14 @@ if (-not $custom) { $custom = "yok" }
 if ($backups -gt 0) { $custom = "$custom (yedek: $backups klasör, .olaf/custom/backup/)" }
 Write-Host "Özelleştirme : $custom"
 
+# --- Aktif spec (olaf-spec)
+$specScript = Join-Path $o "scripts/olaf-spec.ps1"
+if ((Test-Path -LiteralPath (Join-Path $o "specs/.active")) -and (Test-Path -LiteralPath $specScript)) {
+    $prevEap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    try { $specLine = (@(& (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File $specScript status --hook --root $Root 2> $null) -join "").Trim() } catch { $specLine = "" } finally { $ErrorActionPreference = $prevEap }
+    if ($specLine -ne "") { Write-Host ("Spec         : " + ($specLine -replace '^\[olaf-spec\] ', '')) }
+}
+
 # --- Hafıza boyutu
 $memBytes = [int64]0
 foreach ($d in @("memory", "learned-skills")) {

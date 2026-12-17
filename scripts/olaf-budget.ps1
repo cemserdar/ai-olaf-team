@@ -72,6 +72,14 @@ if ($Hook -eq "start") {
             [System.IO.File]::WriteAllText($h, "<!-- okundu: $(Get-Date -Format 'yyyy-MM-dd') -->`n" + $txt, $utf8)
         }
     }
+    # Aktif spec varsa tek satırlık işaret (spec'in kendisi değil): bağlam koptuğunda nereden okunacağı
+    $sp = Join-Path $root ".olaf/scripts/olaf-spec.ps1"; if (-not (Test-Path -LiteralPath $sp)) { $sp = Join-Path $PSScriptRoot "olaf-spec.ps1" }
+    if ((Test-Path -LiteralPath (Join-Path $root ".olaf/specs/.active")) -and (Test-Path -LiteralPath $sp)) {
+        $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+        try { $l = & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File $sp status --hook --root $root 2> $null } catch { $l = "" } finally { $ErrorActionPreference = $old }
+        $l = ([string]($l -join "")).Trim()
+        if ($l -ne "") { Write-Output "$l (betik: .olaf/scripts/olaf-spec.sh; spec'i tam okuma)" }
+    }
     exit 0
 }
 

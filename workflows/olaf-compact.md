@@ -18,8 +18,9 @@ Bu iş akışı `.olaf/` hafıza dosyalarını boyut bütçesine (`.olaf/rules/m
    - `## KEY:` başlıklarını ve `<!-- updated: -->` satırlarını koru, tarihi bugüne güncelle.
    - Çıkarılan ama ileride lazım olabilecek ayrıntıyı `.olaf/memory/archive/<ajan>-notes.md` dosyasına taşı.
 4. **Brain sıkıştırma:** `project-brain.md` için aynı kuralları uygula. Kod tabanından her zaman yeniden okunabilecek bilgileri (uzun klasör ağacı, tüm endpoint listesi) kısa özet ve dosya yoluna indir.
-5. **Devir temizliği:** `.olaf/memory/handover.md` okunmuş (`<!-- okundu: -->`) ve 7 günden eskiyse sil.
-6. **Doğrula:** Raporu tekrar çalıştır; hâlâ aşım varsa kullanıcıya hangi dosyanın neden büyük kaldığını tek cümleyle bildir.
+5. **Spec arşivi:** `.olaf/scripts/olaf-spec.sh archive` kapatılmış (`doğrulandı`) spec'leri `.olaf/specs/archive/` altına taşır. Açık spec'lere dokunma.
+6. **Devir temizliği:** `.olaf/memory/handover.md` okunmuş (`<!-- okundu: -->`) ve 7 günden eskiyse sil.
+7. **Doğrula:** Raporu tekrar çalıştır; hâlâ aşım varsa kullanıcıya hangi dosyanın neden büyük kaldığını tek cümleyle bildir.
 
 ## Kurallar
 - Arşiv dosyaları (`.olaf/memory/archive/`) hiçbir ajan tarafından rutin olarak okunmaz; yalnızca kullanıcı veya `@reporter` geçmiş istediğinde okunur.

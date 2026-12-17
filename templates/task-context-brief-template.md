@@ -5,6 +5,7 @@
 > **Oluşturulma Tarihi:** {{CREATED_AT}}  
 > **Proje Brain Snapshot (Git Commit):** `{{SNAPSHOT_COMMIT_HASH}}`  
 > **Görev Durumu:** HAZIR <!-- HAZIR | DEVAM | TAMAMLANDI | BLOKE -->  
+> **Spec:** - <!-- Spec görevi ise "<ad>/T-03": metni kopyalama, ajan `olaf-spec show --task T-03` ile okur -->  
 
 ---
 

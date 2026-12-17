@@ -210,7 +210,7 @@ for impl in "${INIT_IMPLS[@]}"; do
     init --profile minimal --ide agents,claude > out.log 2>&1
     S=.claude/settings.local.json
     check "[$impl] yeni betikler .olaf/scripts içinde" '[ -f .olaf/scripts/olaf-board.sh ] && [ -f .olaf/scripts/olaf-knowledge.ps1 ] && [ -f .olaf/scripts/olaf-budget.sh ] && [ -f .olaf/scripts/olaf-stats.ps1 ]'
-    check "[$impl] kanca dosyası yazıldı" 'grep -q "olaf-budget.sh\\\\\" --hook prompt" $S && grep -q "\"matcher\": \"startup|clear\"" $S'
+    check "[$impl] kanca dosyası yazıldı" 'grep -q "olaf-budget.sh\\\\\" --hook prompt" $S && grep -q "\"matcher\": \"startup|clear|compact\"" $S'
     check "[$impl] kanca dosyası git dışında" '[ -z "$(git status --porcelain --untracked-files=all | grep -v out.log)" ]'
     if [ "$impl" = sh ] || command -v jq >/dev/null 2>&1; then :; fi
     # Kullanıcının kendi ayar dosyası: Olaf kancaları eklenir, izinler korunur
