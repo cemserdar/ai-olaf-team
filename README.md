@@ -44,6 +44,7 @@ Gereken tek şey `git`. Sadece komutları kurup projeye dokunmamak için bash'te
 | `olaf-update --add legal` / `--remove realtime` | Ajan ekler veya çıkarır (hafıza silinmez) | [Profiller](#-profiller-yaln%C4%B1zca-gereken-ajanlar%C4%B1-kurun) |
 | `olaf-status` | Sürüm, güncelleme var mı, profil, ajanların modelleri, elle değişen dosyalar | [Güncelleme](#4-ad%C4%B1m-halihaz%C4%B1rda-olaf-kullanan-projeleri-g%C3%BCncelleme-olaf-update) |
 | `olaf-doctor` / `olaf-doctor --fix` | Kurulumu denetler (eksik dosya, hatalı config, kayıp köprü, git koruması, bozuk komutlar) ve onarır | [Sorun giderme](#-sorun-giderme-olaf-doctor) |
+| `olaf-ui` | İsteğe bağlı yerel arayüz: tarayıcıda ajan seçici, sohbet, izin onayı, token sayacı, görev panosu. Kurulu Claude Code'u kendi aboneliğinle çalıştırır | [Olaf UI](#-18-olaf-ui-%C4%B0ste%C4%9Fe-ba%C4%9Fl%C4%B1-yerel-aray%C3%BCz) |
 | `olaf-init --stack python,vue` | Teknolojiyi elle seç (varsayılan: projeden otomatik bulur); ajanlara yalnızca bu teknolojilerin kuralları kurulur | [Teknoloji](#-teknoloji-her-dil-ve-frameworkle-%C3%A7al%C4%B1%C5%9F%C4%B1r) |
 | `/stack [proje tarifi]` | Yeni projede teknoloji ve mimari önerir, altında mimarinin avantajlarını yazar; onayla kurar | [Teknoloji](#-teknoloji-her-dil-ve-frameworkle-%C3%A7al%C4%B1%C5%9F%C4%B1r) |
 | `olaf-init --models` | Model seçici: önce orkestratör (@pm), sonra diğer ajanlar, istersen ajan ajan | [Model seçimi](#-model-se%C3%A7imi) |
@@ -75,6 +76,7 @@ Gereken tek şey `git`. Sadece komutları kurup projeye dokunmamak için bash'te
 15. [⏱️ Token Bütçesi, Görev Panosu, Ortak Bilgi ve Kullanım İstatistiği](#-15-token-b%C3%BCt%C3%A7esi-g%C3%B6rev-panosu-ortak-bilgi-ve-kullan%C4%B1m-istatisti%C4%9Fi)
 16. [🧪 Ajan Çıktı Kalitesi Testleri](#-16-ajan-%C3%A7%C4%B1kt%C4%B1-kalitesi-testleri)
 17. [📐 Spec ile Geliştirme (/spec)](#-17-spec-%C4%B0le-gel%C4%B0%C5%9Ft%C4%B0rme-spec)
+18. [🖥️ Olaf UI: İsteğe Bağlı Yerel Arayüz](#-18-olaf-ui-%C4%B0ste%C4%9Fe-ba%C4%9Fl%C4%B1-yerel-aray%C3%BCz)
 
 ---
 
@@ -600,6 +602,7 @@ Mevcut hook'ların korunduğunu ve lint hatası anında commit'in durduğunu ken
 │   ├── olaf-update.sh / .ps1       # Projeyi kayıtlı seçimlerle güncelle (--pull ile merkezi repoyu da çeker)
 │   ├── olaf-status.sh / .ps1       # Kurulum durumu: sürüm, profil, ajanların modelleri, elle değişen dosyalar
 │   ├── olaf-doctor.sh / .ps1       # Kurulum doktoru: sorunları bulur, --fix ile onarır
+│   ├── olaf-ui.sh / .ps1           # İsteğe bağlı yerel arayüzü başlatır (ui/server.mjs, Node.js 18+)
 │   ├── olaf-doctor-test.sh         # Doktor testleri (kurulumu bozar, onarımı doğrular; VERSION/CHANGELOG uyumu)
 │   ├── olaf-install-test.sh        # Kurulum testleri (pwsh varsa bash ve PowerShell çıktılarını karşılaştırır)
 │   ├── olaf-board.sh / .ps1        # Ortak görev panosu: next, claim, done, handoff, block, add, list
@@ -982,3 +985,33 @@ Büyük bir işte kod yazılmadan önce ne yapılacağı yazılır ve onaylanır
 ```
 
 Ayrıntı: [`workflows/spec.md`](workflows/spec.md). Spec'ler `.olaf/` içinde olduğu için commit edilmez; ekip görsün isterseniz `export` kullanın.
+
+---
+
+## 🖥️ 18. OLAF UI: İSTEĞE BAĞLI YEREL ARAYÜZ
+
+Terminal ve IDE kullanımı aynen kalır; arayüz bir seçenektir. Proje klasöründe:
+
+```bash
+olaf-ui                 # tarayıcıda açar (Windows: aynı komut)
+olaf-ui --no-open       # yalnızca adresi yazar
+olaf-ui --port 5000     # başka port
+```
+
+**Nasıl çalışır:** Arayüz modele kendisi bağlanmaz ve API anahtarı istemez. Bilgisayarındaki Claude Code'u (`claude` komutu) arka planda, değiştirmeden çalıştırır; kullanım kendi Claude aboneliğinden (Pro, Max) düşer. Giriş her zaman Claude Code'un kendi ekranında yapılır; Olaf UI token, çerez veya `~/.claude` dosyalarına dokunmaz.
+
+| Bölüm | Ne yapar |
+| :--- | :--- |
+| Ajan seçici | Sohbeti tek bir ajanla açar (`--ide claude` kuruluysa `claude --agent olaf-<ajan>`, değilse yalnızca o ajanın dosyası eklenir). Seçmezsen Olaf yönlendirir |
+| Model, izinler | Model katmanı (haiku/sonnet/opus) ve izin modu: her işlemde sor, dosya düzenlemelerine izin ver, yalnızca plan |
+| İzin kartı | Claude Code bir araç için izin isteyince karta düşer: izin ver, bu sohbette hep izin ver, reddet |
+| Token | Bağlam boyutu ve `budget.limit` çubuğu, sohbetin giriş/önbellek/çıkış toplamı. "Oturumu devret" `/context-handover`, "Hafızayı sıkıştır" `/olaf-compact` gönderir |
+| Görev panosu | `.olaf/memory/active-sprint.md` içindeki görevler (salt okunur; her tur sonunda yenilenir) |
+
+**Token:** Arayüzün kendisi token harcamaz. Her sohbet açık kalan tek bir `claude` sürecidir, bu yüzden istem önbelleği korunur ve geçmiş her mesajda yeniden gönderilmez. `.olaf/config` içindeki bütçe kancaları aynen çalışır.
+
+**Güvenlik:** Sunucu yalnızca `127.0.0.1`'i dinler. Terminalde yazan adresteki rastgele anahtar olmadan API'ye erişilmez; başka sitelerden gelen istekler reddedilir. Bu adresi paylaşma.
+
+**Gerekenler:** Node.js 18+ ve giriş yapılmış Claude Code. Arayüzün kodu merkezi repoda (`ui/`) kalır, projeye dosya eklemez. Daha önce kurduysan komutu almak için tek satırlık kurulumu yeniden çalıştır ya da doğrudan `bash ~/ai-olaf-team/scripts/olaf-ui.sh`.
+
+**Sınırlar (bu sürüm):** Yalnızca Claude Code. Codex ve Gemini CLI desteği sonraki aşamada; Gemini için Google kuralları nedeniyle "deneysel" olacak. Testler: `node --test ui/test/*.test.mjs` (sahte `claude` ile; gerçek model çağrısı yapmaz).

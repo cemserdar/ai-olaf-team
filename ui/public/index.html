@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Olaf UI</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <strong>Olaf</strong>
+  <span id="project" class="muted"></span>
+  <span id="status" class="pill">bağlanıyor</span>
+</header>
+<div class="layout">
+  <aside>
+    <section>
+      <h2>Sohbet</h2>
+      <label>Ajan <select id="agent"></select></label>
+      <p id="agent-desc" class="muted small"></p>
+      <label>Model <select id="model">
+        <option value="">Ajanın varsayılanı</option>
+        <option value="haiku">Küçük (haiku)</option>
+        <option value="sonnet">Orta (sonnet)</option>
+        <option value="opus">Büyük (opus)</option>
+      </select></label>
+      <label>İzinler <select id="mode">
+        <option value="default">Her işlemde sor</option>
+        <option value="acceptEdits">Dosya düzenlemelerine izin ver</option>
+        <option value="plan">Yalnızca plan (değişiklik yok)</option>
+      </select></label>
+      <button id="new" class="primary">Yeni sohbet</button>
+      <p class="muted small">Ajan, model veya izin değişince yeni sohbet açılır. Claude Code kendi girişinle çalışır; kullanım aboneliğinden düşer.</p>
+    </section>
+    <section>
+      <h2>Token</h2>
+      <div class="meter"><div id="meter-bar"></div></div>
+      <p id="meter-text" class="small">Henüz ölçüm yok.</p>
+      <p id="usage-text" class="muted small"></p>
+      <div class="row">
+        <button id="handover" title="/context-handover: oturumu kısa bir devir notuna yazar, sonra yeni sohbet aç">Oturumu devret</button>
+        <button id="compact" title="/olaf-compact: Olaf hafıza dosyalarını kısaltır">Hafızayı sıkıştır</button>
+      </div>
+    </section>
+    <section>
+      <h2>Görev panosu <button id="refresh" class="link" title="Yenile">↻</button></h2>
+      <p id="sprint" class="small"></p>
+      <table id="board"><thead><tr><th>Görev</th><th>Ajan</th><th>Durum</th></tr></thead><tbody></tbody></table>
+    </section>
+  </aside>
+  <main>
+    <div id="log" aria-live="polite"></div>
+    <form id="composer">
+      <textarea id="input" rows="3" placeholder="Mesaj yaz. /pm, /spec gibi Olaf komutları da çalışır. Göndermek için Ctrl+Enter."></textarea>
+      <div class="row">
+        <button type="submit" class="primary" id="send">Gönder</button>
+        <button type="button" id="interrupt">Durdur</button>
+      </div>
+    </form>
+  </main>
+</div>
+</body>
+</html>

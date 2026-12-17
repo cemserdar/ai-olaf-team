@@ -62,6 +62,9 @@ jobs:
       - name: Spec ile geliştirme (olaf-spec; bash ve pwsh karşılaştırılır)
         run: bash scripts/olaf-spec-test.sh
 
+      - name: Olaf UI (sürücü ve sunucu, sahte claude ile)
+        run: node --test ui/test/*.test.mjs
+
       - name: Ajan kalite testi altyapısı (/olaf-eval; örnek çözüm 100, boş çıktı ≤20, gerileme, token)
         run: bash evals/selftest.sh
 

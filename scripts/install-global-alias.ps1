@@ -107,7 +107,7 @@ $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
 # olaf-init / olaf-update / olaf-status / olaf-doctor başlatıcıları (CMD, Windows Terminal ve Git Bash için)
 $repoDirUnix = $repoDir.Replace('\', '/')
-foreach ($cmdName in @("olaf-init", "olaf-update", "olaf-status", "olaf-doctor")) {
+foreach ($cmdName in @("olaf-init", "olaf-update", "olaf-status", "olaf-doctor", "olaf-ui")) {
     $cmdWrapper = @"
 @echo off
 setlocal
@@ -150,7 +150,7 @@ Write-Host "$cGreen$symCheck Çalıştırılabilir Başlatıcılar Oluşturuldu:
 Write-Host "   - $localBin\olaf-init.cmd (CMD / Terminal)"
 Write-Host "   - $localBin\olaf-init.bat (Batch)"
 Write-Host "   - $localBin\olaf-init (Git Bash / MSYS)"
-Write-Host "   - olaf-update, olaf-status ve olaf-doctor için aynı üç başlatıcı"
+Write-Host "   - olaf-update, olaf-status, olaf-doctor ve olaf-ui için aynı üç başlatıcı"
 
 # 5. PATH ORTAM DEĞİŞKENİNİ GÜNCELLE
 try {
@@ -187,6 +187,7 @@ function olaf-init { Invoke-OlafScript "olaf-init" `$args }
 function olaf-update { Invoke-OlafScript "olaf-update" `$args }
 function olaf-status { Invoke-OlafScript "olaf-status" `$args }
 function olaf-doctor { Invoke-OlafScript "olaf-doctor" `$args }
+function olaf-ui { Invoke-OlafScript "olaf-ui" `$args }
 # <<< AI OLAF TEAM GLOBAL INTEGRATION <<<
 "@
 
