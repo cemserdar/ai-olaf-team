@@ -17,6 +17,9 @@ Sürüm yayınlama: `VERSION` dosyasını artırın ve aynı numarayla aşağıy
   - Kod merkezi repoda `ui/` altında kalır; projeye dosya eklenmez. `scripts/olaf-ui.sh` ve `.ps1`, global komut `olaf-ui`.
 - `ui/test/`: sahte `claude` ile sürücü ve sunucu testleri (`node --test`), CI'da çalışır.
 
+### Düzeltildi
+- `olaf-board.ps1`: aynı anda başlayan iki PowerShell süreci pano kilidini birlikte alabiliyordu (`New-Item` önce varlığı denetleyip sonra oluşturur). Kilit artık klasörün içindeki `owner` dosyasının atomik oluşturulmasıyla verilir; bash eski kilidi temizlerken bu dosyayı da siler. Paralel claim testi başarısız olursa süreç çıktılarını yazar.
+
 ## [2.7.0] - 2026-12-17
 
 ### Eklendi

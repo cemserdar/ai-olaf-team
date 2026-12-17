@@ -92,10 +92,16 @@ if ($cmd -ne "list" -and $cmd -ne "next") {
     $lock = Join-Path $root ".olaf/memory/.board.lock"
     $tries = 0
     while ($true) {
-        try { New-Item -ItemType Directory -Path $lock -ErrorAction Stop | Out-Null; break } catch {
+        # New-Item önce "var mı" diye bakıp sonra oluşturur; iki süreç aynı anda girerse ikisi de başarılı
+        # sayılabilir. Kilidi asıl veren, klasörün içindeki 'owner' dosyasının CreateNew ile (atomik) açılmasıdır.
+        try {
+            New-Item -ItemType Directory -Path $lock -ErrorAction Stop | Out-Null
+            ([System.IO.File]::Open((Join-Path $lock "owner"), [System.IO.FileMode]::CreateNew)).Dispose()
+            break
+        } catch {
             $tries++
             if ($tries -ge 50) {
-                if ((Test-Path $lock) -and ((Get-Date) - (Get-Item $lock).LastWriteTime).TotalSeconds -gt 30) { Remove-Item -LiteralPath $lock -Force -ErrorAction SilentlyContinue; $tries = 0; continue }
+                if ((Test-Path $lock) -and ((Get-Date) - (Get-Item $lock).LastWriteTime).TotalSeconds -gt 30) { Remove-Item -LiteralPath $lock -Force -Recurse -ErrorAction SilentlyContinue; $tries = 0; continue }
                 [Console]::Error.WriteLine("HATA: pano kilitli ($lock). Biraz sonra tekrar deneyin."); exit 5
             }
             Start-Sleep -Milliseconds 100

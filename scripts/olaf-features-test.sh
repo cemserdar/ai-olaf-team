@@ -112,6 +112,7 @@ for impl in "${IMPLS[@]}"; do
     for i in 1 2 3 4; do run "$impl" olaf-board claim TASK-02 --agent "a$i" --root "$P2" > "$P2/r$i.log" 2>&1 & done; wait
     wins="$(grep -l "(Sürüyor)" "$P2"/r*.log | wc -l | tr -d ' ')"
     check "4 eş zamanlı claim'den 1'i başarılı" '[ "$wins" = 1 ]'
+    [ "$wins" = 1 ] || for f in "$P2"/r*.log; do echo "    --- $f"; sed 's/^/    /' "$f"; done
 
     echo "== [$impl] C. Projeler arası ortak bilgi (olaf-knowledge) =="
     export OLAF_HOME="$WORK/home-$impl"
