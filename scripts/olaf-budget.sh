@@ -74,6 +74,12 @@ if [ "$HOOK" = start ]; then
         cat "$H"
         { printf '<!-- okundu: %s -->\n' "$(date +%Y-%m-%d)"; cat "$H"; } > "$H.olaf-tmp" && mv "$H.olaf-tmp" "$H"
     fi
+    # Aktif spec varsa tek satırlık işaret (spec'in kendisi değil): bağlam koptuğunda nereden okunacağı
+    SP="$ROOT/.olaf/scripts/olaf-spec.sh"; [ -f "$SP" ] || SP="$(dirname "${BASH_SOURCE[0]}")/olaf-spec.sh"
+    if [ -f "$ROOT/.olaf/specs/.active" ] && [ -f "$SP" ]; then
+        L="$(bash "$SP" status --hook --root "$ROOT" 2>/dev/null || true)"
+        [ -n "$L" ] && echo "$L (betik: .olaf/scripts/olaf-spec.sh; spec'i tam okuma)"
+    fi
     exit 0
 fi
 

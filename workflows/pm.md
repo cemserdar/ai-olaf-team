@@ -24,6 +24,7 @@ Kullanıcıdan gelen yeni özellik, hata düzeltme, mimari değişiklik veya opt
 4. **Kalite testi:** `/pm` bir `/olaf-eval` görevi içinde çağrıldıysa 1. ve 3. maddeleri atla; proje kökü yerine görevin örnek proje klasöründe (`.olaf/evals/work/<görev>/`) çalış. Kullanıcı ajanların kalitesini ölçmek isterse veya Olaf yeni güncellendiyse `/olaf-eval` öner.
 
 ### ADIM 2: KULLANICI TALEBİNİN ANALİZİ VE SPRINT PLANI
+0. **Spec:** `.olaf/specs/.active` varsa görevleri kendin bölme: `olaf-spec status` ile aşamaya bak; görevler onaylıysa `olaf-spec board` ile panoya al ve ADIM 3'e geç, değilse `/spec` akışından devam et. Spec yoksa ve iş büyükse (3'ten fazla görev ya da birden fazla ajan) kullanıcıya bir cümleyle `/spec` öner; istemezse aşağıdan devam et. Küçük düzeltmede önerme.
 1. Kullanıcının talebini analiz et:
    - Yeni bir özellik mi (Feature)?
    - Bir hata düzeltmesi mi (Bugfix)?
@@ -89,7 +90,7 @@ Kulvarlardaki işler tamamlandığında entegrasyon ve denetim adımları devrey
 1. Görevde aktif rol alan her ajan, `.olaf/outputs/TASK-XX-output.md` çıktı manifestosunu eksiksiz doldurdu mu ve yalnızca izin verilen dosya kapsamı içinde kaldı mı?
 2. Görevde aktif rol alan her ajan, `.olaf/learned-skills/<agent>-skills.md` dosyasına yeni eklenen modelleri, kuralları veya dikkat edilmesi gereken noktaları yazdı mı?
 3. `.olaf/memory/project-brain.md` dosyasındaki teknoloji, entity veya endpoint listesi güncellendi mi?
-4. `.olaf/memory/active-sprint.md` içindeki görevlerin durumu "Tamamlandı" olarak işaretlendi mi? (`olaf-board.sh done TASK-XX`)
+4. `.olaf/memory/active-sprint.md` içindeki görevlerin durumu "Tamamlandı" olarak işaretlendi mi? (`olaf-board.sh done TASK-XX`; spec görevlerinde `olaf-spec verify/done T-XX` panoyu da günceller)
 5. Başka projelerde de işe yarayacak bir ders çıktıysa `olaf-knowledge.sh add` veya `promote` ile ortak bilgiye yazıldı mı?
 6. Sprint kapanıyorsa `/olaf-compact` çalıştırıldı mı? (Biten görevler arşive taşınır, hafıza dosyaları bütçeye iner.)
 7. Sohbet uzadıysa `/context-handover` ile oturum devri yazılıp kullanıcıya yeni sohbet önerildi mi?

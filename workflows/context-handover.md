@@ -95,6 +95,7 @@ Görev devrinden farklı olarak bu adım **sohbetin kendisini** sıfırlar. Uzun
    - Bitenler: <TASK no + tek satır>
    - Açık işler: <TASK no, sorumlu ajan, sıradaki adım>
    - Kararlar: <alınan ve tekrar sorulmaması gereken kararlar>
+   - Spec: <aktif spec, aşama ve sıradaki görev: `olaf-spec status` satırı; yoksa yazma>
    - Dikkat: <bilinen risk, kırık test, bekleyen kullanıcı onayı>
    - İlgili dosyalar: <en fazla 10 yol>
    ```

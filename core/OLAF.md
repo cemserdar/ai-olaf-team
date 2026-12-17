@@ -25,9 +25,10 @@ Model katmanı ve kurulu ajanlar: `.olaf/agents.tsv` (small/medium/large). Alt a
 | Yeni projede teknoloji/mimari seçimi (`/stack`) | `stack-advisor.md` |
 | Ajan çıktı kalitesi testi (`/olaf-eval`) | `../workflows/olaf-eval.md` |
 
-## Her zaman geçerli 5 kural
+## Her zaman geçerli 6 kural
 1. `.olaf/` klasörü ve `.olaf/managed-paths` içindeki köprü dosyaları asla commit edilmez (`git-isolation.md`).
 2. Kullanıcıya yalnızca görsel (UI/UX) ve yıkıcı (veri kaybı, API kıran) kararlar sorulur; gerisini `@pm` karara bağlar.
 3. Tam dosya yerine bölüm oku; aynı dosyayı aynı oturumda ikinci kez okuma.
 4. Sohbet uzadığında (yaklaşık 40 mesaj, IDE bağlam uyarısı ya da `[olaf-budget]` mesajı) `/context-handover` ile devir yaz ve yeni sohbet öner.
 5. Projenin kendi talimatları (CLAUDE.md, README, katkı kuralları, mevcut ajan çerçeveleri) Olaf'tan önce gelir: soru sorma, onay, commit ve test kuralları çelişirse projeninkine uy.
+6. `.olaf/specs/.active` varsa: onaysız kod yazma; bağlam koptuysa tahmin etme, `.olaf/scripts/olaf-spec.sh status` ile devam et (spec'i tam okuma).

@@ -164,6 +164,12 @@ fi
 if [[ "$BACKUPS" -gt 0 ]]; then CUSTOM="${CUSTOM:-yok} (yedek: $BACKUPS klasör, .olaf/custom/backup/)"; fi
 echo "Özelleştirme : ${CUSTOM:-yok}"
 
+# --- Aktif spec (olaf-spec)
+if [[ -f "$O/specs/.active" && -f "$O/scripts/olaf-spec.sh" ]]; then
+    SPEC_LINE="$(bash "$O/scripts/olaf-spec.sh" status --hook 2>/dev/null | sed 's/^\[olaf-spec\] //' || true)"
+    [[ -n "$SPEC_LINE" ]] && echo "Spec         : $SPEC_LINE"
+fi
+
 # --- Hafıza boyutu
 MEM_BYTES=$( { cat "$O"/memory/*.md "$O"/learned-skills/*.md 2>/dev/null || true; } | wc -c | tr -d ' ')
 echo "Hafıza       : $((MEM_BYTES / 1024)) KB (~$((MEM_BYTES * 10 / 32)) token toplam; ayrıntı: .olaf/scripts/olaf-token-report.sh)"
