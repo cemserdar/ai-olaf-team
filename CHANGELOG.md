@@ -7,6 +7,19 @@ Sürüm yayınlama: `VERSION` dosyasını artırın ve aynı numarayla aşağıy
 
 ## [Yayınlanmadı]
 
+## [2.8.0] - 2026-12-17
+
+### Eklendi
+- **Olaf UI (`olaf-ui`, isteğe bağlı):** Tarayıcıda yerel arayüz. Ajan seçici, sohbet (akan yanıt), araç çağrıları, izin kartı (izin ver, bu sohbette hep izin ver, reddet), model ve izin modu seçimi, canlı token sayacı (`budget.limit` çubuğu, giriş/önbellek/çıkış toplamı), "Oturumu devret" ve "Hafızayı sıkıştır" düğmeleri, görev panosu.
+  - Kurulu Claude Code'u değiştirmeden çalıştırır (`claude -p` stream-json, izinler `--permission-prompt-tool stdio` ile arayüze gelir). API anahtarı gerekmez, kullanım kullanıcının kendi aboneliğinden düşer; giriş bilgilerine dokunulmaz.
+  - Her sohbet açık kalan tek süreçtir (istem önbelleği korunur). Süreç kapanırsa sonraki mesaj aynı oturumu `--resume` ile sürdürür.
+  - Yalnızca `127.0.0.1`, adreste rastgele erişim anahtarı, Host/Origin denetimi, içerik güvenlik politikası. Bağımlılık yok (Node.js 18+ yerleşik modülleri).
+  - Kod merkezi repoda `ui/` altında kalır; projeye dosya eklenmez. `scripts/olaf-ui.sh` ve `.ps1`, global komut `olaf-ui`.
+- `ui/test/`: sahte `claude` ile sürücü ve sunucu testleri (`node --test`), CI'da çalışır.
+
+### Düzeltildi
+- `olaf-board.ps1`: aynı anda başlayan iki PowerShell süreci pano kilidini birlikte alabiliyordu (`New-Item` önce varlığı denetleyip sonra oluşturur). Kilit artık klasörün içindeki `owner` dosyasının atomik oluşturulmasıyla verilir; bash eski kilidi temizlerken bu dosyayı da siler. Paralel claim testi başarısız olursa süreç çıktılarını yazar.
+
 ## [2.7.0] - 2026-12-17
 
 ### Eklendi

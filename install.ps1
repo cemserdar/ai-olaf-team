@@ -8,7 +8,7 @@
 #
 # Yaptiklari:
 #   1. Merkezi repoyu %USERPROFILE%\ai-olaf-team klasorune klonlar (varsa gunceller)
-#   2. olaf-init, olaf-update, olaf-status, olaf-doctor komutlarini kurar (PATH + PowerShell profili)
+#   2. olaf-init, olaf-update, olaf-status, olaf-doctor, olaf-ui komutlarini kurar (PATH + PowerShell profili)
 #   3. Bir git projesinin icindeyseniz Olaf'i o projeye kurar (zaten kuruluysa gunceller)
 #
 # Ortam degiskenleri: AI_OLAF_TEAM_DIR, OLAF_REPO_URL, OLAF_BRANCH, OLAF_ARGS, OLAF_NO_INIT=1, OLAF_NO_PROMPT=1
@@ -54,7 +54,7 @@
     if (Test-Path -LiteralPath $versionFile) { Write-Host "Surum: $((Get-Content -LiteralPath $versionFile -Raw).Trim())" }
 
     # 2. Global komutlar
-    Write-Host "Komutlar kuruluyor (olaf-init, olaf-update, olaf-status, olaf-doctor)..." -ForegroundColor Cyan
+    Write-Host "Komutlar kuruluyor (olaf-init, olaf-update, olaf-status, olaf-doctor, olaf-ui)..." -ForegroundColor Cyan
     & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir "scripts\install-global-alias.ps1") | Out-Null
     $localBin = Join-Path $HOME ".local\bin"
     if ($env:PATH -notlike "*$localBin*") { $env:PATH = "$localBin;$env:PATH" }

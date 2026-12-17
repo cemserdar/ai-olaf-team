@@ -133,11 +133,12 @@ until mkdir "$LOCK" 2>/dev/null; do
     tries=$((tries + 1))
     if [ $tries -ge 50 ]; then
         # 30 saniyeden eski kilit, yarıda kalmış bir süreçtir
-        if [ -n "$(find "$LOCK" -maxdepth 0 -mmin +0.5 2>/dev/null)" ]; then rmdir "$LOCK" 2>/dev/null || true; tries=0; continue; fi
+        if [ -n "$(find "$LOCK" -maxdepth 0 -mmin +0.5 2>/dev/null)" ]; then rm -rf "$LOCK" 2>/dev/null || true; tries=0; continue; fi
         echo "HATA: pano kilitli ($LOCK). Biraz sonra tekrar deneyin." >&2; exit 5
     fi
     sleep 0.1
 done
+# PowerShell sürümü kilidin içine 'owner' dosyası koyar; bash'in kilidi boş klasördür.
 trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT
 
 TMP="$SPRINT.olaf-tmp"

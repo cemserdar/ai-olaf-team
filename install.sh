@@ -10,7 +10,7 @@
 #
 # Yaptıkları:
 #   1. Merkezi repoyu ~/ai-olaf-team klasörüne klonlar (varsa günceller)
-#   2. olaf-init, olaf-update, olaf-status, olaf-doctor komutlarını kurar
+#   2. olaf-init, olaf-update, olaf-status, olaf-doctor, olaf-ui komutlarını kurar
 #   3. Bir git projesinin içindeyseniz Olaf'ı o projeye kurar (zaten kuruluysa günceller)
 #
 # Ortam değişkenleri: AI_OLAF_TEAM_DIR (kurulum yeri), OLAF_REPO_URL, OLAF_BRANCH, OLAF_NO_PROMPT=1 (soru sorma)
@@ -52,10 +52,10 @@ fi
 export AI_OLAF_TEAM_DIR="$DIR"
 echo "✓ Sürüm: $(cat "$DIR/VERSION" 2>/dev/null || echo '?')"
 
-# 2. Global komutlar (olaf-init, olaf-update, olaf-status, olaf-doctor)
+# 2. Global komutlar (olaf-init, olaf-update, olaf-status, olaf-doctor, olaf-ui)
 say "🔗 Komutlar kuruluyor..."
 bash "$DIR/scripts/install-global-alias.sh" > /dev/null
-echo "✓ olaf-init, olaf-update, olaf-status, olaf-doctor → ~/.local/bin (yeni terminallerde hazır)"
+echo "✓ olaf-init, olaf-update, olaf-status, olaf-doctor, olaf-ui → ~/.local/bin (yeni terminallerde hazır)"
 
 # 3. Projeye kurulum (yalnızca bir git projesinin içindeyken)
 PROJECT_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || true)"
