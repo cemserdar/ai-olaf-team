@@ -3,17 +3,23 @@
 # AI OLAF TEAM - PRE-COMMIT GUARD (olaf-init tarafından .olaf/scripts/ içine kopyalanır)
 # ==============================================================================
 # .git/hooks/pre-commit bu betiği çağırır. Commit'e girmek üzere olan Olaf
-# dosyalarını (.olaf/ ve .olaf/managed-paths içindeki köprüler) staging'den
+# dosyalarını (.olaf/, .olaf/managed-paths ve .olaf/build-paths içindekiler) staging'den
 # çıkarır; projenin kendi dosyalarına dokunmaz. Commit'i yalnızca geriye hiçbir
 # dosya kalmadıysa durdurur (yoksa git boş bir commit oluştururdu).
 # ==============================================================================
 
+# Build gizlemeyi güncel tut (ör. Dockerfile sonradan eklendiyse)
+if [ -f ".olaf/scripts/olaf-build-hide.sh" ]; then
+    bash ".olaf/scripts/olaf-build-hide.sh" --quiet 2>/dev/null || true
+fi
+
 PATHS=(.olaf)
-if [ -f ".olaf/managed-paths" ]; then
+for list in .olaf/managed-paths .olaf/build-paths; do
+    [ -f "$list" ] || continue
     while IFS= read -r p || [ -n "$p" ]; do
         [ -n "$p" ] && PATHS+=("$p")
-    done < ".olaf/managed-paths"
-fi
+    done < "$list"
+done
 
 STAGED=$(git diff --cached --name-only -- "${PATHS[@]}" 2>/dev/null || true)
 [ -z "$STAGED" ] && exit 0

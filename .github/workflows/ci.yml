@@ -65,6 +65,9 @@ jobs:
       - name: Ajan kalite testi altyapısı (/olaf-eval; örnek çözüm 100, boş çıktı ≤20, gerileme, token)
         run: bash evals/selftest.sh
 
+      - name: Build gizleme (gerçek Docker imajı ve npm paketi)
+        run: bash scripts/olaf-build-test.sh
+
       - name: olaf-doctor, VERSION ve CHANGELOG (bash ve pwsh karşılaştırılır)
         run: bash scripts/olaf-doctor-test.sh
 

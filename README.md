@@ -235,7 +235,7 @@ Her satır `[ OK  ]`, `[UYARI]` veya `[HATA ]` ile başlar. Hata yoksa çıkış
 | `~/.local/bin` komutları eksik veya taşınmış bir repoyu gösteriyor | Komutları yeniden kurar |
 | `.olaf/config`: bilinmeyen ide/profil/ajan, bilinmeyen ajan için `model.*`, geçersiz `stack.mode`, `budget.limit`, `budget.warn`, tekrarlanan anahtar | Eskisini `.olaf/custom/backup/<tarih>-doctor/config` olarak yedekler, hatalı satırları ayıklar |
 | `.olaf/config` tamamen silinmiş | Kurulu ajanlardan ve köprülerden yeniden oluşturur |
-| Eksik Olaf dosyası, hafıza dosyası, IDE köprüsü, `.git/info/exclude` bloğu, pre-commit kancası, bütçe kancası | Kayıtlı seçimlerle `olaf-init` çalıştırır (hafıza ve `.olaf/custom` korunur) |
+| Build çıktısına (Docker imajı) girebilecek Olaf dosyası, eksik Olaf dosyası, hafıza dosyası, IDE köprüsü, `.git/info/exclude` bloğu, pre-commit kancası, bütçe kancası | Kayıtlı seçimlerle `olaf-init` çalıştırır (hafıza ve `.olaf/custom` korunur) |
 | Git takibine girmiş `.olaf` dosyaları | Takipten çıkarır (ardından commit edin) |
 | Yarım kalmış görev panosu kilidi, `*.olaf-tmp` dosyaları | Siler |
 | Elle değiştirilmiş Olaf dosyaları, sürüm farkı | Bilgi verir (`olaf-update` yedekleyip yeniler) |
@@ -514,7 +514,7 @@ AI Olaf Team, projelerinize yardımcı olmak için bağlanan **"Hayalet Bir Müh
 > **⚠️ ALTIN KURAL:** AI Olaf Team altyapı ve hafıza dosyaları (`.olaf/` ve Olaf'ın oluşturduğu köprü dosyaları, örn. `AGENTS.md`; tam liste `.olaf/managed-paths` içinde) **çalıştığınız projenin Git geçmişine ASLA dahil edilmez ve commit edilmez!**  
 > Repoya yalnızca projenizin gerçek kaynak kodları, testleri ve dokümantasyonları commit edilir.
 
-### 🔒 3 Kademeli Otomatik Koruma Kalkanı:
+### 🔒 4 Kademeli Otomatik Koruma Kalkanı:
 1. **Kademe 1 - Git Global Ignore (`~/.gitignore_global`):**
    `install-windows.bat` veya `install-global-alias.sh` çalıştırıldığında sistem genelindeki `core.excludesfile` dosyasına yalnızca `.olaf/` eklenir. (Eski sürüm buraya `AGENTS.md`, `GEMINI.md` gibi genel adlar da ekliyordu; bu, diğer projelerinizdeki kendi `AGENTS.md` dosyalarınızı da gizliyordu. Kurulum betiği yeniden çalıştırıldığında eski liste temizlenir.)
 2. **Kademe 2 - Yerel Gizleme (`.olaf/.gitignore` & `.git/info/exclude`):**
@@ -522,6 +522,21 @@ AI Olaf Team, projelerinize yardımcı olmak için bağlanan **"Hayalet Bir Müh
 3. **Kademe 3 - Pre-Commit Guard (Son Savunma Hattı):**
    Geliştirici veya bir IDE eklentisi kazara `git add .` veya zorla stage işlemi yapsa dahi, `.git/hooks/pre-commit` kancası commit anında devreye girer ve `.olaf/scripts/olaf-pre-commit-guard.sh` betiğini çalıştırır. Bu betik `.olaf/` ve `.olaf/managed-paths` içindeki dosyaları otomatik olarak `un-stage` yapar ve sadece projenin kaynak kodlarının commit edilmesini sağlar. Koruma mantığı `.olaf/` içinde durduğu için `olaf-update` ile kendiliğinden güncellenir.
    > **Mevcut Hook'ları Koruma Güvencesi:** Projenizde zaten var olan `eslint`, `prettier` veya birim test kancaları asla silinmez. Olaf Guard kancanın sonuna eklenir. Eğer projenin kendi lint/test kontrolleri hata verirse, commit **durdurulur**. Hata düzeltildiğinde ise commit devam eder ve Olaf dosyaları commit dışı bırakılır.
+4. **Kademe 4 - Build Gizleme (`.olaf/scripts/olaf-build-hide.sh`):**
+   Olaf derlenen koda zaten karışmaz; ama klasörü toptan kopyalayan build'ler (Dockerfile'daki `COPY . .`, `npm publish`, `gcloud`/`vercel` yüklemesi) onu da alabilirdi. Olaf artık bu araçların okuduğu yoksayma dosyasına kendi yollarını yazar ve bu satırları git'ten gizler:
+
+   | Durum | Ne olur |
+   |---|---|
+   | Dockerfile var, `.dockerignore` yok | `.dockerignore` oluşturulur ve git'ten gizlenir. İçine kendi satırınızı eklerseniz sonraki commit denemesinde normal bir proje dosyası olarak görünür. |
+   | `.dockerignore` zaten var | Sonuna Olaf bloğu eklenir. Yerel bir git filtresi (`.git/build-local.gitconfig`) bloğu `git diff`, `git status` ve commit'lerden ayıklar; repodaki dosya değişmez. |
+   | `<ad>.dockerignore`, `.containerignore`, `.npmignore`, `.vscodeignore`, `.gcloudignore`, `.vercelignore`, `.ebignore`, `.cfignore`, `.funcignore` var | Aynı blok eklenir. Bu dosyalar yoksa oluşturulmaz. |
+   | npm paketi, `files` listesi ve `.npmignore` yok | npm bu durumda `.gitignore` dosyasını okur. Blok oraya eklenir ve git'ten gizlenir; repodaki `.gitignore` değişmez. |
+   | `.git` klasörü imaja kopyalanıyor | Olaf'ın `.git` içindeki kancaları ve ayarları da aynı blokla dışarıda kalır. |
+   | Bir betik klasörü doğrudan kopyalıyor (`cp -r . dist`) | Çıktı klasöründeki (`dist`, `build`, `out`, `public` vb. ya da git'in yok saydığı) Olaf kopyası silinir: her commit'te, dal değişiminde, `olaf-init`/`olaf-update` ile ve ajanlar build çalıştırdığında. |
+
+   - Dockerfile sonradan eklenirse ilk commit'te, dal değiştirince veya `git pull` sonrasında kendiliğinden güncellenir. Hemen uygulamak için: `bash .olaf/scripts/olaf-build-hide.sh`
+   - Kapatmak için `.olaf/config` içine `build.hide=off` yazıp `olaf-update` çalıştırın; dosyalar eski hâline döner.
+   - **Sınırlar:** Klasörü tek adımda arşivleyen veya sunucuya gönderen kendi betiğiniz (`zip -r paket.zip .`, `rsync . sunucu:`) araya girilemeden biter; `olaf-doctor` bu satırları dosya ve satır numarasıyla gösterir, `.olaf` ve köprü dosyalarını orada hariç tutun. `.npmignore` imaja girerse içindeki Olaf satırları görünür. `.git` imaja giriyorsa imajda `git describe --dirty` sonucu `dirty` olur. Kendi `AGENTS.md` dosyanızın sonuna eklenen Olaf bloğu gizlenmez. Olaf bir deponun alt klasörüne kuruluysa bu adım atlanır.
 
 #### 🧪 Canlı Pre-Commit & Ghost Modu Testi:
 Mevcut hook'ların korunduğunu ve lint hatası anında commit'in durduğunu kendiniz test etmek için:
@@ -610,6 +625,8 @@ Mevcut hook'ların korunduğunu ve lint hatası anında commit'in durduğunu ken
 │   ├── olaf-spec-test.sh           # Spec senaryosu (bash ve PowerShell karşılaştırılır)
 │   ├── olaf-features-test.sh       # Pano, bütçe, ortak bilgi ve istatistik testleri (bash ve PowerShell karşılaştırılır)
 │   ├── olaf-pre-commit-guard.sh    # Pre-commit kancasının çağırdığı Olaf koruma betiği (.olaf/scripts/ içine kopyalanır)
+│   ├── olaf-build-hide.sh         # Olaf'ı Docker imajı ve npm gibi paketlerden gizler (git'te görünmez)
+│   ├── olaf-build-test.sh         # Build gizleme testleri (gerçek Docker imajı ve npm paketi)
 │   ├── install-global-alias.ps1    # Windows: PowerShell Profiline ve PATH'e 'olaf-init' ekleyen sihirbaz
 │   ├── olaf-worktree.ps1           # Windows: İzole Git Worktree, Squash Merge & Release Kapısı motoru
 │   ├── olaf-worktree.sh            # Linux & macOS: İzole Git Worktree motoru (Bash)

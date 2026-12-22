@@ -7,6 +7,17 @@ Sürüm yayınlama: `VERSION` dosyasını artırın ve aynı numarayla aşağıy
 
 ## [Yayınlanmadı]
 
+## [2.9.0] - 2026-12-22
+
+### Eklendi
+- **Build gizleme:** Olaf dosyaları Docker imajına ve npm gibi paketlere girmez. `olaf-init`, `.dockerignore` ve benzeri yoksayma dosyalarına Olaf'ın yollarını yazar; Dockerfile var ama `.dockerignore` yoksa oluşturur. Bu satırlar git'te görünmez: `git status`, `git diff` ve commit'ler temiz kalır, repodaki dosya değişmez.
+- `scripts/olaf-build-hide.sh` (`--check`, `--remove`); pre-commit, post-checkout ve post-merge kancaları güncel tutar. Kapatmak için `.olaf/config`: `build.hide=off`.
+- `olaf-doctor`: build çıktısına girebilecek Olaf dosyalarını bulur, `--fix` ile onarır; klasörü toptan kopyalayan betikleri satır numarasıyla gösterir.
+- `.git` klasörü imaja girse bile Olaf'ın kancaları ve ayarları girmez. `cp -r . dist` gibi betiklerin çıktı klasörüne taşıdığı Olaf dosyaları kendiliğinden silinir.
+- `scripts/olaf-build-test.sh`: gerçek Docker imajı ve npm paketiyle test.
+
+Mevcut projeler `olaf-update` ile alır.
+
 ## [2.7.0] - 2026-12-17
 
 ### Eklendi

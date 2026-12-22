@@ -852,7 +852,7 @@ cp -f "$OLAF_CENTRAL_DIR/workflows/"*.md "$TARGET_DIR/.olaf/workflows/"
 # Worktree, hafıza sorgu ve commit koruma betikleri: .olaf/scripts/
 mkdir -p "$TARGET_DIR/.olaf/scripts"
 for s in olaf-worktree.sh olaf-worktree.ps1 olaf-query-memory.sh olaf-query-memory.ps1 olaf-token-report.sh olaf-token-report.ps1 olaf-status.sh olaf-status.ps1 olaf-doctor.sh olaf-doctor.ps1 olaf-pre-commit-guard.sh \
-         olaf-board.sh olaf-board.ps1 olaf-budget.sh olaf-budget.ps1 olaf-knowledge.sh olaf-knowledge.ps1 olaf-stats.sh olaf-stats.ps1 olaf-spec.sh olaf-spec.ps1; do
+         olaf-board.sh olaf-board.ps1 olaf-budget.sh olaf-budget.ps1 olaf-knowledge.sh olaf-knowledge.ps1 olaf-stats.sh olaf-stats.ps1 olaf-spec.sh olaf-spec.ps1 olaf-build-hide.sh; do
     if [ -f "$OLAF_CENTRAL_DIR/scripts/$s" ]; then
         cp -f "$OLAF_CENTRAL_DIR/scripts/$s" "$TARGET_DIR/.olaf/scripts/$s"
     fi
@@ -1427,7 +1427,23 @@ EOF
 )
     upsert_hook_block "$TARGET_DIR/.git/hooks/post-commit" "AI OLAF TEAM POST-COMMIT SYNC" "$POST_SYNC"
     echo -e "${COLOR_GREEN}✓ post-commit kancası hazır.${COLOR_RESET}"
+
+    # 3) POST-CHECKOUT / POST-MERGE: git .dockerignore gibi bir dosyayı yeniden yazdıysa Olaf bloğunu geri koyar
+    BUILD_SYNC=$(cat << 'EOF'
+# >>> AI OLAF TEAM BUILD HIDE >>>
+if [ -f ".olaf/scripts/olaf-build-hide.sh" ]; then
+    bash ".olaf/scripts/olaf-build-hide.sh" --quiet >/dev/null 2>&1 || true
 fi
+# <<< AI OLAF TEAM BUILD HIDE <<<
+EOF
+)
+    upsert_hook_block "$TARGET_DIR/.git/hooks/post-checkout" "AI OLAF TEAM BUILD HIDE" "$BUILD_SYNC"
+    upsert_hook_block "$TARGET_DIR/.git/hooks/post-merge" "AI OLAF TEAM BUILD HIDE" "$BUILD_SYNC"
+fi
+
+# 10b. BUILD GİZLEME (Docker imajı, npm paketi vb.; ayrıntı: scripts/olaf-build-hide.sh)
+echo -e "\n${COLOR_BLUE}📦 Olaf build çıktılarından gizleniyor...${COLOR_RESET}"
+bash "$TARGET_DIR/.olaf/scripts/olaf-build-hide.sh" || echo -e "${COLOR_YELLOW}   ⚠️  Build gizleme tamamlanamadı.${COLOR_RESET}"
 
 # 10a. SÜRÜM VE DOSYA ÖZETİ (olaf-status ve olaf-update elle yapılan değişiklikleri buradan anlar)
 manifest_rels() {

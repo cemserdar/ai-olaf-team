@@ -105,6 +105,24 @@ Must-Exist $p '.agents/skills/olaf-train/SKILL.md' 'profil'
 $st = git -C $p status --porcelain --untracked-files=all
 if ($st) { Fail "profil: köprüler git status'ta görünüyor: $st" }
 
+Write-Host "▶ [$Runner] Build gizleme"
+$d = New-Repo 'docker-demo'
+[System.IO.File]::WriteAllText((Join-Path $d 'Dockerfile'), "FROM scratch`nCOPY . .`n")
+git -C $d add -A; git -C $d -c user.name=CI -c user.email=ci@example.com commit -qm init
+Run-Init $d
+Check-Common $d 'build (.dockerignore yok)'
+if (-not (Select-String -Path (Join-Path $d '.dockerignore') -Pattern '^/\.olaf$' -Quiet -ErrorAction SilentlyContinue)) { Fail 'build: .dockerignore oluşmadı' }
+$t = New-Repo 'docker-tracked'
+[System.IO.File]::WriteAllText((Join-Path $t 'Dockerfile'), "FROM scratch`nCOPY . .`n")
+[System.IO.File]::WriteAllText((Join-Path $t '.dockerignore'), "node_modules`r`n.git`r`n")
+git -C $t add -A; git -C $t -c user.name=CI -c user.email=ci@example.com commit -qm init
+$blob = git -C $t rev-parse HEAD:.dockerignore
+Run-Init $t
+Check-Common $t 'build (izlenen .dockerignore)'
+if (-not (Select-String -Path (Join-Path $t '.dockerignore') -Pattern '^/\.olaf$' -Quiet)) { Fail 'build: izlenen .dockerignore dosyasına blok eklenmedi' }
+git -C $t add -A
+if ((git -C $t rev-parse :.dockerignore) -ne $blob) { Fail 'build: Olaf bloğu git index''ine girdi' }
+
 Write-Host "▶ [$Runner] olaf-status"
 Push-Location $b
 try {
