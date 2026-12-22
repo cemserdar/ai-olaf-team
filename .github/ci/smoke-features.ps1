@@ -84,6 +84,20 @@ $r = Run 'olaf-stats' @('-Root', $proj, '-ClaudeDir', $cd)
 Check "alt ajan kullanımı" ($r.out -match '@backend\s+1\s+2800\s+0\s+200\s+3000')
 Check "pano istatistiği" ($r.out -match '@backend\s+1\s+0')
 
+Write-Host "== olaf-model =="
+[System.IO.File]::WriteAllText((Join-Path $proj '.olaf\config'), "ide=claude`n", $utf8)
+[System.IO.File]::WriteAllText((Join-Path $proj '.olaf\agents.tsv'), "backend`t04`tmedium`tr`n", $utf8)
+foreach ($n in 1..3) {
+    $r = Run 'olaf-model' @('pick', "TASK-0$n", '--agent', 'backend', '--root', $proj)
+    Check "pick $n sonnet" ($r.rc -eq 0 -and $r.out.StartsWith('sonnet |'))
+    $r = Run 'olaf-model' @('review', "TASK-0$n", '--high', '1', '--note', 'ş', '--root', $proj)
+    Check "review $n (rc=$($r.rc))" ($r.rc -eq 0)
+}
+$r = Run 'olaf-model' @('pick', 'TASK-04', '--agent', 'backend', '--root', $proj)
+Check "çok hatalı model atlanır" ($r.out.StartsWith('opus |') -and $r.out.Contains('kullanma: sonnet'))
+$r = Run 'olaf-model' @('report', '--root', $proj)
+Check "report" ($r.out -match '@backend sonnet\s+3\s+3\s+0\s+0\s+3\.0\s+kullanma')
+
 Remove-Item -LiteralPath $base -Recurse -Force -ErrorAction SilentlyContinue
 if ($script:fails -gt 0) { Write-Host "$($script:fails) kontrol başarısız"; exit 1 }
 Write-Host "Tüm kontroller geçti."

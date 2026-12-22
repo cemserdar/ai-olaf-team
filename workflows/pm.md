@@ -43,7 +43,7 @@ Kullanıcıdan gelen yeni özellik, hata düzeltme, mimari değişiklik veya opt
    - Ajanları çağırırken geçmiş sohbeti değil, yalnızca bu brief dosyasını aktar. Brief hazır olmadan ajan çağrılamaz.
 
 ### ADIM 3: AJANLARIN İCRASI (ÇOK KULVARLI PARALEL İCRA MATRİSİ)
-`@pm` olarak kurulu ekibi bağımsızlık durumuna göre paralel kulvarlarda koordine et. Kurulu ajanlar ve etkin modelleri `.olaf/agents.tsv` dosyasındadır (katman ya da kullanıcının seçtiği model adı): listede olmayan bir ajanın işini en yakın kurulu ajana ver ve kullanıcıya `olaf-init --add <ajan>` öner. Alt ajan başlatabiliyorsan (ör. Claude Code veya Gemini CLI `olaf-<ajan>` alt ajanları) her ajanı kendi modeliyle çalıştır; küçük katmanlı işleri (@docs, @legal, @reporter) büyük modele verme. Kullanıcı model değiştirmek isterse `olaf-init --models` öner.
+`@pm` olarak kurulu ekibi bağımsızlık durumuna göre paralel kulvarlarda koordine et. Kurulu ajanlar ve etkin modelleri `.olaf/agents.tsv` dosyasındadır (katman ya da kullanıcının seçtiği model adı): listede olmayan bir ajanın işini en yakın kurulu ajana ver ve kullanıcıya `olaf-init --add <ajan>` öner. Alt ajan başlatabiliyorsan (ör. Claude Code veya Gemini CLI `olaf-<ajan>` alt ajanları) her görevden önce `.olaf/scripts/olaf-model.sh pick TASK-XX --agent <ajan> --level easy|normal|hard` çalıştır ve alt ajanı çıkan modelle başlat (`.olaf/rules/model-selection.md`). Kullanıcı model değiştirmek isterse `olaf-init --models` öner.
 
 #### 1. Faz: Hazırlık, Sözleşme & Tasarım (Paralel Analiz)
 Birbirini bloklamayan tasarım ve analiz işleri eş zamanlı başlar:
@@ -81,6 +81,7 @@ Kulvarlardaki işler tamamlandığında entegrasyon ve denetim adımları devrey
 - **`@security`:** Yetki, auth, SQLi/XSS ve gizli anahtar taramasını paralel yürütür.
 - **`@qa`:** Hazırladığı test senaryolarını canlı kod üzerinde koşturur ve raporlar.
 - **`@refactor`:** Kod kokularını, DRY/SOLID ihlallerini ve bellek optimizasyonunu inceler.
+- **`@pm` (hata kaydı):** İncelenen her görev için, bulgu çıkmasa da `olaf-model.sh review TASK-XX --high N --medium N --low N` çalıştırır; çok hata çıkaran model sonraki görevlerde o ajana verilmez.
 - **`@pm`:** Tüm kulvarlar tamamlandığında sprinti kapatır ve kullanıcı özetini sunar.
 
 > **ÖNEMLİ KURAL:** Bir ajanı devreye alırken yalnızca çekirdek DNA (`.olaf/base-agents/<NN>-<agent>-agent.md`), ajanın kendi `.olaf/learned-skills/<agent>-skills.md` dosyası ve görev brief'i yüklenir. `train/` ve `ref/` ekleri yalnızca ilgili mod çalışırken okunur. Aynı sohbette yeni bir ajana geçerken bir önceki ajanın dosyalarını tekrar okuma; gerekirse onun çıktı manifestosuna bak (`.olaf/rules/context-budget.md`).

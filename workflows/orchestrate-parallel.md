@@ -34,6 +34,7 @@ powershell -ExecutionPolicy Bypass -File .olaf/scripts/olaf-worktree.ps1 start T
 ```
 
 ### ADIM 3: İZOLE GELİŞTİRME (@backend, @mobile vb.)
+0. `@pm` her görevin modelini `.olaf/scripts/olaf-model.sh pick TASK-XX --agent <ajan>` ile seçer ve alt ajanı o modelle başlatır; review sonrası bulguları `olaf-model.sh review TASK-XX ...` ile yazar (`.olaf/rules/model-selection.md`).
 1. Her ajan YALNIZCA kendisine tahsis edilen dizinde çalışır:
    - Backend Ajanı: `.olaf/worktrees/task-01/`
    - Mobil Ajanı: `.olaf/worktrees/task-02/`

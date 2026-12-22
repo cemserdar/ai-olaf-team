@@ -135,6 +135,16 @@ for impl in "${IMPLS[@]}"; do
     check "seçici: orkestratör small, default önerilene döndü" 'grep -qx "model.orchestrator=small" .olaf/config && ! grep -q "^model.default=" .olaf/config'
     check "seçici: ajan bazında (Enter, '-', 1, model adı)" '! grep -q "^model.architect=" .olaf/config && ! grep -q "^model.backend=" .olaf/config && grep -qx "model.qa=large" .olaf/config && grep -qx "model.docs=claude-haiku-5-5" .olaf/config'
     check "seçici sonrası alt ajanlar" 'grep -qx "model: opus" .claude/agents/olaf-architect.md && grep -qx "model: sonnet" .claude/agents/olaf-backend.md && grep -qx "model: opus" .claude/agents/olaf-qa.md && grep -qx "model: claude-haiku-5-5" .claude/agents/olaf-docs.md'
+    # Hata geçmişi: sonnet @backend için elenir; elle seçilen @qa ve Gemini tarafı değişmez
+    for n in 1 2 3; do printf '%s\treview\tTASK-0%s\tbackend\tsonnet\t1\t1\t0\t\n%s\treview\tTASK-1%s\tqa\topus\t2\t0\t0\t\n' "$(date +%F)" $n "$(date +%F)" $n; done > .olaf/memory/model-log.tsv
+    run_init "$impl" --model orchestrator=auto > out.log 2>&1
+    check "hata geçmişi: @backend opus'a çıktı" 'grep -qx "model: opus" .claude/agents/olaf-backend.md && grep -q "^backend	04	large	" .olaf/agents.tsv'
+    check "hata geçmişi araca özel (Gemini @backend flash)" 'grep -qx "model: flash" .gemini/agents/olaf-backend.md'
+    check "elle seçilen model geçmişe rağmen korunur" 'grep -qx "model: opus" .claude/agents/olaf-qa.md && grep -q "^qa	12	large	" .olaf/agents.tsv'
+    check "orchestrator=auto → /pm opus" 'grep -qx "model: opus" .claude/skills/pm/SKILL.md'
+    run_init "$impl" --model orchestrator=inherit > out.log 2>&1
+    check "orchestrator=inherit → /pm oturum modeliyle" '! grep -q "^model:" .claude/skills/pm/SKILL.md'
+    check "olaf-model ve models.conf kuruldu, geçmiş korundu" '[ -f .olaf/scripts/olaf-model.ps1 ] && [ -f .olaf/models.conf ] && [ "$(wc -l < .olaf/memory/model-log.tsv | tr -d " ")" = 6 ]'
     run_init "$impl" --ide agents > out.log 2>&1
     check "gemini kapatılınca .gemini kaldırıldı" '[ ! -d .gemini ]'
 

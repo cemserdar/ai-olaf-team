@@ -11,7 +11,7 @@ Bu proje 16 uzman ajandan oluşan "AI Olaf Team" ile yönetilir. Bu dosya bilere
 {{AGENT_LIST}}
 Ajan çağrılınca yükle: `.olaf/base-agents/<NN>-<ajan>-agent.md` + `.olaf/learned-skills/<ajan>-skills.md` + `.olaf/custom/<ajan>.md` (varsa; kullanıcının kalıcı eki) + görev brief'i. `train/` ve `ref/` alt klasörleri yalnızca ajan dosyası söylediğinde okunur.
 Teknoloji: {{STACK}}. Ajanın teknoloji kuralları `.olaf/stack/<ajan>.md` dosyasındadır (varsa); yoksa genel kurallarla çalışılır. Teknoloji seçilmediyse önce `/stack`.
-Model katmanı ve kurulu ajanlar: `.olaf/agents.tsv` (small/medium/large). Alt ajan başlatabiliyorsan o katmanı kullan. Listede olmayan bir ajan gerekirse işi en yakın kurulu ajana ver ve kullanıcıya `olaf-init --add <ajan>` öner.
+Model katmanı ve kurulu ajanlar: `.olaf/agents.tsv` (small/medium/large). Alt ajan başlatırken modeli `.olaf/scripts/olaf-model.sh pick` seçer (`model-selection.md`). Listede olmayan bir ajan gerekirse işi en yakın kurulu ajana ver ve kullanıcıya `olaf-init --add <ajan>` öner.
 
 ## Gerektiğinde okunacak kurallar (`.olaf/rules/`)
 | Durum | Dosya |
@@ -19,6 +19,7 @@ Model katmanı ve kurulu ajanlar: `.olaf/agents.tsv` (small/medium/large). Alt a
 | Dosya/hafıza okuma, brief, oturum devri | `context-budget.md` |
 | Hafızaya yazma (skills, brain, sprint) | `memory-hygiene.md` |
 | Birden fazla ajanla planlama (`/pm`), görev alma/devretme | `parallel-execution.md` |
+| Göreve model seçme, review bulgularını kaydetme (`olaf-model`) | `model-selection.md` |
 | Başka projelerden ders arama veya paylaşma | `memory-hygiene.md` |
 | Kullanıcıya soru sorma kararı, dosya/terminal aracı seçimi | `autonomy.md` |
 | Commit, stage, git işlemi | `git-isolation.md` |

@@ -51,6 +51,13 @@ Tek bir komutla projedeki mimari uyumsuzlukları, güvenlik açıklarını, LLM/
 
 ---
 
+### AŞAMA 6: BULGULARI MODELE GÖRE KAYDET (`@pm`)
+1. Bulguları birleştir (aynı bulgu bir kez) ve panodaki görevlerle eşleştir (`olaf-board.sh list --all`, çıktı manifestoları). Göreve bağlanamayan ya da eskiden kalan bulguları kaydetme.
+2. İncelenen her görev için, bulgusu olmasa da `.olaf/scripts/olaf-model.sh review TASK-XX --high N --medium N --low N` çalıştır (P0-P1 = high; kural: `.olaf/rules/model-selection.md`).
+3. `olaf-model.sh report` çıktısında "kullanma" kararı varsa rapora ekle.
+
+---
+
 ## 📊 BİRLEŞİK DENETİM RAPORU ŞABLONU (KULLANICIYA SUNULACAK ÇIKTI)
 
 ```markdown
@@ -79,6 +86,11 @@ Tek bir komutla projedeki mimari uyumsuzlukları, güvenlik açıklarını, LLM/
 
 ### 5. ⚖️ Hukuk, Lisans & KVKK Raporu (@legal)
 - [Lisans Durumu ve Kişisel Veri Güvenliği Notu]
+
+---
+
+### 6. 🧠 Model Hata Geçmişi
+- [Hangi ajan ve model, kaç işte kaç yüksek/orta bulgu; "kullanma" kararı]
 
 ---
 

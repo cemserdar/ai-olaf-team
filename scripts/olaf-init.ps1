@@ -49,7 +49,8 @@ function Show-OlafHelp {
     Write-Host "--models                 Etkileşimli seçici: önce orkestratör (@pm), sonra diğer ajanlar, istersen tek tek"
     Write-Host "--model orchestrator=opus,default=sonnet,docs=haiku"
     Write-Host "                         orchestrator (= pm): /pm ve @pm; default: diğer tüm ajanlar; <ajan>: yalnızca o ajan"
-    Write-Host "                         Değer: small | medium | large | inherit | gerçek model adı (ör. claude-opus-5-5, gemini-3-pro-preview)"
+    Write-Host "                         Değer: small | medium | large | inherit | auto | gerçek model adı (ör. claude-opus-5-5, gemini-3-pro-preview)"
+    Write-Host "                         auto (önerilen): işe göre katman; review'da çok hata çıkaran model atlanır (olaf-model)"
     Write-Host "                         Boş değer ayarı siler (ör. --model default=)"
     Write-Host ""
     Write-Host "Teknoloji (.olaf/config içine kaydedilir):"
@@ -317,8 +318,21 @@ if (($Add -or $Remove) -and $selectedProfile -ne "custom") {
 
 # 2a-2. MODEL SEÇİMİ
 # Öncelik: @pm → model.pm > model.orchestrator > katalog; diğerleri → model.<ajan> > model.default > katalog
-# Değer: small | medium | large | inherit | gerçek model adı. Araca göre çeviri: core/models.conf
-function Get-AgentTier([string]$key) {
+# Değer: small | medium | large | inherit | auto | gerçek model adı. Araca göre çeviri: core/models.conf
+# auto (ya da ayar yok): katalog katmanı; review geçmişi kötüyse bir üst katman (scripts/olaf-model.ps1)
+$autoTiers = @{ claude = @{}; gemini = @{} }
+if (Test-Path -LiteralPath (Join-Path $targetDir ".olaf/memory/model-log.tsv")) {
+    foreach ($toolName in @("claude", "gemini")) {
+        try {
+            foreach ($line in @(& (Join-Path $olafCentralDir "scripts/olaf-model.ps1") tiers --ide $toolName --root $targetDir --catalog (Join-Path $olafCentralDir "core/agents.tsv"))) {
+                $f = $line -split "`t"
+                $autoTiers[$toolName][$f[0]] = $f[1]
+            }
+        } catch { Write-Host "$cYellow⚠️  Model geçmişi okunamadı: $($_.Exception.Message)$cReset" }
+    }
+}
+# Araç verilmezse kurulu olan; ikisi de varsa claude
+function Get-AgentTier([string]$key, [string]$tool = "") {
     if ($key -eq "pm") {
         $v = Get-ConfigValue "model.pm"
         if (-not $v) { $v = Get-ConfigValue "model.orchestrator" }
@@ -326,7 +340,12 @@ function Get-AgentTier([string]$key) {
         $v = Get-ConfigValue "model.$key"
         if (-not $v) { $v = Get-ConfigValue "model.default" }
     }
-    if ($v) { return $v }
+    if ($v -and $v -ne "auto") { return $v }
+    if (-not $tool) {
+        $ideList = if ($Ide) { "$Ide" } else { Get-ConfigValue "ide" }
+        if ($ideList -match '(^|,)(claude|all)(,|$)') { $tool = "claude" } elseif ($ideList -match '(^|,)gemini(,|$)') { $tool = "gemini" }
+    }
+    if ($tool -and $autoTiers[$tool].ContainsKey($key)) { return $autoTiers[$tool][$key] }
     return (Get-CatalogEntry $key).Tier
 }
 
@@ -379,7 +398,7 @@ function Read-ModelChoice([string]$label, [string]$current, [bool]$allowReset) {
     Write-Host "   2) medium  dengeli    (Claude: sonnet, Gemini: flash)"
     Write-Host "   3) small   hızlı/ucuz (Claude: haiku,  Gemini: flash-lite)"
     Write-Host "   4) inherit IDE'de seçili ana model"
-    if ($allowReset) { Write-Host "   0) önerilen (her ajanın kendi katmanı)" }
+    if ($allowReset) { Write-Host "   0) otomatik (önerilen: ajanın katmanı + hata geçmişi)" }
     Write-Host "   ya da model adını yazın (ör. claude-opus-5-5, sonnet, gemini-3-pro-preview); Enter = değiştirme"
     while ($true) {
         Write-Host -NoNewline "   > "
@@ -406,7 +425,7 @@ if ($Models) {
     $ans = Read-ModelChoice "Orkestratör (@pm, /pm) modeli" (Get-AgentTier "pm") $false
     if ($ans -ne "-") { Set-AgentModel "orchestrator" $ans }
     $curDefault = Get-ConfigValue "model.default"
-    if (-not $curDefault) { $curDefault = "önerilen" }
+    if (-not $curDefault) { $curDefault = "otomatik" }
     $ans = Read-ModelChoice "Diğer tüm ajanların modeli" $curDefault $true
     if ($ans -ne "-") { Set-AgentModel "default" $ans }
     Write-Host -NoNewline "Ajanları tek tek ayarlamak ister misiniz? [e/H] "
@@ -961,6 +980,7 @@ foreach ($k in $selectedAgents) {
     $tsv += "$k`t$($e.Num)`t$(Get-AgentTier $k)`t$($e.Role)"
 }
 [System.IO.File]::WriteAllText((Join-Path $olafDir "agents.tsv"), (($tsv -join "`n") + "`n"), $utf8NoBom)
+Copy-Item -LiteralPath $modelsFile -Destination (Join-Path $olafDir "models.conf") -Force   # olaf-model katmanı aracın model adına buradan çevirir
 # İhtiyaç anında okunan ek kural dosyaları (varsa): .olaf/rules/
 $coreRulesDir = Join-Path $olafCentralDir "core\rules"
 if (Test-Path -LiteralPath $coreRulesDir) {
@@ -983,7 +1003,7 @@ foreach ($wf in $centralWorkflows) {
 $olafScriptsDir = Join-Path $olafDir "scripts"
 New-Item -ItemType Directory -Force -Path $olafScriptsDir | Out-Null
 foreach ($s in @("olaf-worktree.ps1", "olaf-worktree.sh", "olaf-query-memory.ps1", "olaf-query-memory.sh", "olaf-token-report.ps1", "olaf-token-report.sh", "olaf-status.ps1", "olaf-status.sh", "olaf-doctor.ps1", "olaf-doctor.sh", "olaf-pre-commit-guard.sh",
-                  "olaf-board.sh", "olaf-board.ps1", "olaf-budget.sh", "olaf-budget.ps1", "olaf-knowledge.sh", "olaf-knowledge.ps1", "olaf-stats.sh", "olaf-stats.ps1", "olaf-spec.sh", "olaf-spec.ps1", "olaf-build-hide.sh")) {
+                  "olaf-board.sh", "olaf-board.ps1", "olaf-budget.sh", "olaf-budget.ps1", "olaf-knowledge.sh", "olaf-knowledge.ps1", "olaf-stats.sh", "olaf-stats.ps1", "olaf-spec.sh", "olaf-spec.ps1", "olaf-model.sh", "olaf-model.ps1", "olaf-build-hide.sh")) {
     $src = Join-Path $olafCentralDir "scripts\$s"
     if (Test-Path -LiteralPath $src) {
         Copy-Item -LiteralPath $src -Destination (Join-Path $olafScriptsDir $s) -Force
@@ -1161,10 +1181,10 @@ function Get-WorkflowTitle([string]$path) {
 
 # Agent Skills standardında (SKILL.md) slash komutları: <dizin>/<komut>/SKILL.md
 function Write-WorkflowSkills([string]$base, [string]$label) {
-    # Orkestratör modeli elle seçildiyse /pm ve /orchestrate-parallel o modelle çalışır (yalnızca Claude Code)
+    # /pm ve /orchestrate-parallel orkestratör modeliyle çalışır: önerilen large, inherit = ana model (yalnızca Claude Code)
     $modelLine = ""
-    if ($base -eq ".claude/skills" -and ((Get-ConfigValue "model.pm") -or (Get-ConfigValue "model.orchestrator"))) {
-        $om = Get-IdeModel "claude" (Get-AgentTier "pm")
+    if ($base -eq ".claude/skills") {
+        $om = Get-IdeModel "claude" (Get-AgentTier "pm" "claude")
         if ($om -ne "inherit") { $modelLine = "model: $om" }
     }
     foreach ($wf in $centralWorkflows) {
@@ -1233,7 +1253,7 @@ function Write-ClaudeAgents {
             "---",
             "name: olaf-$k",
             "description: `"AI Olaf Team @$k ($($e.Role)). $($e.Desc)`"",
-            "model: $(Get-IdeModel "claude" (Get-AgentTier $k))",
+            "model: $(Get-IdeModel "claude" (Get-AgentTier $k "claude"))",
             "---"
         ) + (Get-SubagentBody $k $e) -join "`n"
         [System.IO.File]::WriteAllText((Join-Path $dir "olaf-$k.md"), "$content`n", $utf8NoBom)
@@ -1248,7 +1268,7 @@ function Write-GeminiAgents {
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     foreach ($k in $selectedAgents) {
         $e = Get-CatalogEntry $k
-        $m = Get-IdeModel "gemini" (Get-AgentTier $k)
+        $m = Get-IdeModel "gemini" (Get-AgentTier $k "gemini")
         $head = @(
             "---",
             "name: olaf-$k",
@@ -1622,7 +1642,7 @@ if (-not $buildHideOk) { Write-Host "$cYellow   ⚠️  Build gizleme tamamlanam
 
 # 10a. SÜRÜM VE DOSYA ÖZETİ (olaf-status ve olaf-update elle yapılan değişiklikleri buradan anlar)
 $newRels = New-Object System.Collections.Generic.List[string]
-$newRels.Add("OLAF.md"); $newRels.Add("agents.tsv")
+$newRels.Add("OLAF.md"); $newRels.Add("agents.tsv"); $newRels.Add("models.conf")
 if (Test-Path -LiteralPath (Join-Path $olafDir "stacks.tsv")) { $newRels.Add("stacks.tsv") }
 foreach ($sf in $stackFiles) { $newRels.Add($sf) }
 foreach ($pair in @(@("core\rules", "rules"), @("workflows", "workflows"), @("templates", "templates"))) {
@@ -1694,7 +1714,7 @@ if ($stackCsv) {
     Write-Host "🧩 Teknoloji       : ${cYellow}henüz seçilmedi$cReset (sohbette /stack ile öneri al veya: olaf-init --stack <liste>)"
 }
 $modelOthers = Get-ConfigValue "model.default"
-if (-not $modelOthers) { $modelOthers = "ajana göre (önerilen)" }
+if (-not $modelOthers) { $modelOthers = "otomatik (ajan ve hata geçmişine göre)" }
 Write-Host "🧠 Modeller        : ${cCyan}orkestratör=$(Get-AgentTier "pm"), diğerleri=$modelOthers$cReset (değiştirmek için: olaf-init --models)"
 Write-Host "🛡️  Git İzolasyonu  : $cGreen Tam Korumalı (.olaf/.gitignore + .git/info/exclude; projenin .gitignore dosyasına dokunulmadı)$cReset"
 
