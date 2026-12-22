@@ -47,7 +47,8 @@ Gereken tek şey `git`. Sadece komutları kurup projeye dokunmamak için bash'te
 | `olaf-init --stack python,vue` | Teknolojiyi elle seç (varsayılan: projeden otomatik bulur); ajanlara yalnızca bu teknolojilerin kuralları kurulur | [Teknoloji](#-teknoloji-her-dil-ve-frameworkle-%C3%A7al%C4%B1%C5%9F%C4%B1r) |
 | `/stack [proje tarifi]` | Yeni projede teknoloji ve mimari önerir, altında mimarinin avantajlarını yazar; onayla kurar | [Teknoloji](#-teknoloji-her-dil-ve-frameworkle-%C3%A7al%C4%B1%C5%9F%C4%B1r) |
 | `olaf-init --models` | Model seçici: önce orkestratör (@pm), sonra diğer ajanlar, istersen ajan ajan | [Model seçimi](#-model-se%C3%A7imi) |
-| `olaf-init --model orchestrator=opus,default=sonnet,docs=haiku` | Aynı seçim soru sormadan; katman (`small`/`medium`/`large`/`inherit`) ya da gerçek model adı | [Model seçimi](#-model-se%C3%A7imi) |
+| `olaf-init --model orchestrator=opus,default=sonnet,docs=haiku` | Aynı seçim soru sormadan; katman (`small`/`medium`/`large`/`inherit`/`auto`) ya da gerçek model adı | [Model seçimi](#-model-se%C3%A7imi) |
+| `.olaf/scripts/olaf-model.sh report` | Hangi model hangi ajanda kaç hata çıkardı; çok hata çıkaran model o ajana verilmez | [Model seçimi](#-model-se%C3%A7imi) |
 | `.olaf/custom/<ajan>.md` | Ajana kalıcı ek talimat; güncellemede hiç dokunulmaz | [Güncelleme](#4-ad%C4%B1m-halihaz%C4%B1rda-olaf-kullanan-projeleri-g%C3%BCncelleme-olaf-update) |
 | `.olaf/config` → `budget.limit=100000` | Oturum token bütçesi: uyarı, sınırda otomatik devir ve yeni sohbet önerisi | [Token bütçesi](#-15-token-b%C3%BCt%C3%A7esi-g%C3%B6rev-panosu-ortak-bilgi-ve-kullan%C4%B1m-istatisti%C4%9Fi) |
 | `.olaf/scripts/olaf-board.sh next --agent qa` | Ortak görev panosu: `claim`, `done`, `handoff`, `block` (paralel ajanlar aynı işi almaz) | [Görev panosu](#-15-token-b%C3%BCt%C3%A7esi-g%C3%B6rev-panosu-ortak-bilgi-ve-kullan%C4%B1m-istatisti%C4%9Fi) |
@@ -274,7 +275,9 @@ Ek IDE köprüleri isteğe bağlıdır ve `--ide` ile seçilir (Windows'ta `-Ide
 | `claude` | `CLAUDE.md`, `.claude/agents/olaf-*.md`, `.claude/skills/<komut>/SKILL.md` | Claude Code: her ajan kendi modeliyle gerçek bir alt ajan olur (`olaf-docs` → haiku, `olaf-architect` → opus), `/pm` gibi komutlar yerel slash komutu olur; orkestratör modeli seçildiyse `/pm` o modelle çalışır |
 | `skills` | `.agents/skills/<komut>/SKILL.md` | Agent Skills standardını okuyan araçlar (Codex vb.): `/pm`, `/olaf-train` gibi komutlar ihtiyaç anında yüklenir |
 | `gemini` | `GEMINI.md`, `.gemini/agents/olaf-*.md` | Gemini CLI / Gemini Code Assist; Gemini CLI'de her ajan kendi modeliyle bir alt ajan olur (`@olaf-docs` gibi) |
-| `copilot` | `.github/copilot-instructions.md` | AGENTS.md'yi okumayan eski Copilot sürümleri |
+| `copilot` | `.github/copilot-instructions.md`, `.github/agents/olaf-*.agent.md` | VS Code ve Copilot CLI: her ajan kendi modeliyle bir özel ajan olur |
+| `cursor` | `AGENTS.md`, `.cursor/agents/olaf-*.md` | Cursor: her ajan kendi modeliyle bir alt ajan olur |
+| `codex` | `AGENTS.md`, `.codex/agents/olaf-*.toml` | Codex: her ajan kendi modeliyle bir alt ajan olur (komutlar için `skills` ekleyin) |
 | `vscode` | `.vscode/tasks.json` | VS Code'da "Olaf Team: Projeyi Tara ve Güncelle" görevi |
 | `all` / `none` | hepsi / hiçbiri | `none` ile proje kökünde hiçbir dosya oluşmaz |
 
@@ -287,7 +290,7 @@ olaf-init --ide none                   # proje köküne hiç dokunma
 olaf-init --ide agents,claude          # Claude Code alt ajanları ve slash komutlarıyla birlikte
 ```
 
-Yerel formattaki dosyalar (`.claude/`, `.gemini/agents/`, `.agents/skills/`) yalnızca birkaç satırlık yönlendirmelerdir; asıl içerik `.olaf/` içinde kalır, git dışında tutulur ve `--ide` seçiminden çıkarıldığında silinir. Kendi yazdığınız skill ve alt ajan dosyalarına dokunulmaz. Not: Claude Code alt ajan açıklamalarını her oturumda bağlama ekler; 16 ajanla bu yaklaşık 800 token eder, profil kullanırsanız daha az.
+Yerel formattaki dosyalar (`.claude/`, `.gemini/agents/`, `.cursor/agents/`, `.github/agents/`, `.codex/agents/`, `.agents/skills/`) yalnızca birkaç satırlık yönlendirmelerdir; asıl içerik `.olaf/` içinde kalır, git dışında tutulur ve `--ide` seçiminden çıkarıldığında silinir. Kendi yazdığınız skill ve alt ajan dosyalarına dokunulmaz. Not: Claude Code alt ajan açıklamalarını her oturumda bağlama ekler; 16 ajanla bu yaklaşık 800 token eder, profil kullanırsanız daha az.
 
 ### 🎯 Profiller: Yalnızca Gereken Ajanları Kurun
 
@@ -370,17 +373,46 @@ model.orchestrator=claude-opus-5-5   # @pm ve /pm (pm=... yazmak da aynıdır)
 model.default=sonnet                 # diğer tüm ajanlar
 model.docs=small                     # yalnızca @docs (default'u ezer)
 model.architect=inherit              # ana sohbetin modelini kullan
+model.backend=auto                   # otomatik seçim (default'u ezer)
 ```
 
 Öncelik sırası: `@pm` için `model.pm` > `model.orchestrator` > önerilen katman; diğer ajanlar için `model.<ajan>` > `model.default` > önerilen katman. Önerilen katmanlar `core/agents.tsv` dosyasındadır: `@pm`, `@architect`, `@security` → **large**; `@docs`, `@legal`, `@reporter` → **small**; diğerleri → **medium**.
+
+**Otomatik seçim ve hata geçmişi (`olaf-model`):** Model seçmediğiniz ajanlarda Olaf her göreve modeli kendisi seçer. `@pm` göreve başlamadan işin zorluğunu verir (`easy` bir alt katman, `hard` bir üst katman), review'dan sonra da bulguları işi yapan modele yazar:
+```bash
+.olaf/scripts/olaf-model.sh pick TASK-07 --agent backend --level normal   # → sonnet | TASK-07 @backend | medium katmanı
+.olaf/scripts/olaf-model.sh review TASK-07 --high 1 --medium 2            # bulguları sonnet'e yazar
+.olaf/scripts/olaf-model.sh report                                        # model ve ajan başına hata tablosu
+```
+- Yüksek bulgu 3, orta bulgu 1 puandır. Bir model son 60 günde aynı ajanın en az 3 işinde iş başına ortalama 3 puana ulaşırsa o ajana verilmez, bir üst katman seçilir. Kayıtlar 60 günü geçince model yeniden denenir.
+- Karar ajan başınadır: `sonnet` `@backend` için elenirken `@qa` için kullanılmaya devam edebilir. Aynı ailenin sürümleri (`sonnet`, `claude-sonnet-5-6`) birlikte sayılır.
+- Large katmanlı ajanlar (`@pm`, `@architect`, `@security`) kolay işte de düşürülmez.
+- Elle seçtiğiniz model değiştirilmez; geçmişi kötüyse `pick` "kullanma" diye uyarır.
+- Kayıt `.olaf/memory/model-log.tsv` dosyasındadır; silerseniz geçmiş sıfırlanır.
+- Gemini CLI, Cursor, Copilot ve Codex'te `pick` seçtiği modeli `olaf-<ajan>` dosyasına yazar; alt ajan o modelle başlar. Birden çok araç kuruluysa `@pm` çalıştığı aracı `--ide` ile belirtir.
+- Alt ajana model verilemeyen araçlarda (Antigravity, Cline) model kendiliğinden değişmez. `review` komutuna `--model <ad>` yazılırsa hata tablosu orada da tutulur.
 
 **Hangi araçta nasıl uygulanır?**
 
 | Araç | Nereye yazılır | Katman karşılığı (`core/models.conf`) |
 |---|---|---|
-| Claude Code (`--ide claude`) | Alt ajanların `model:` alanı; orkestratör modeli seçildiyse `/pm` ve `/orchestrate-parallel` komutlarının `model:` alanı | small → haiku, medium → sonnet, large → opus |
+| Claude Code (`--ide claude`) | Alt ajanların `model:` alanı; `/pm` ve `/orchestrate-parallel` komutlarının `model:` alanı (varsayılan opus; oturumun modeli için `orchestrator=inherit`) | small → haiku, medium → sonnet, large → opus |
 | Gemini CLI (`--ide gemini`) | `.gemini/agents/olaf-*.md` alt ajanlarının `model:` alanı | small → flash-lite, medium → flash, large → pro |
-| Antigravity, Cursor, Copilot, Codex... | Ajan başına model desteklemedikleri için `@pm` görev dağıtırken `.olaf/agents.tsv` dosyasındaki modeli dikkate alır | — |
+| Cursor (`--ide cursor`) | `.cursor/agents/olaf-*.md` alt ajanlarının `model:` alanı | small → composer-2.5, medium → grok-4.7, large → claude-opus-5-6 |
+| Copilot, VS Code ve Copilot CLI (`--ide copilot`) | `.github/agents/olaf-*.agent.md` özel ajanlarının `model:` alanı | small → claude-haiku-5.5, medium → claude-sonnet-5.5, large → claude-opus-5.5 |
+| Codex (`--ide codex`) | `.codex/agents/olaf-*.toml` alt ajanlarının `model` alanı | small → gpt-6-luna, medium → gpt-6.2-sol, large → gpt-6.3-astra |
+| Antigravity, Cline... | Ajan başına model yok; `@pm` görev dağıtırken `.olaf/agents.tsv` dosyasındaki modeli dikkate alır | — |
+
+Planınızda olmayan bir model varsa katmanın karşılığını `.olaf/config` içinde değiştirin, `olaf-update` korur:
+```text
+tier.cursor.large=grok-4.7
+tier.codex.large=gpt-6.2-sol
+```
+
+**Araçların kendi sınırları:**
+- Claude Code dışındaki araçlarda `/pm` ana sohbette, sizin seçtiğiniz modelle çalışır. Orkestratörün yüksek modelle çalışması için sohbetin modelini büyük seçin.
+- VS Code'da Copilot, alt ajana ana sohbetin maliyet sınıfından pahalı model vermez.
+- Cursor, planda olmayan ya da yöneticinin kapattığı modelin yerine uyumlu başka bir model kullanır. Kişisel Anthropic API anahtarıyla çalışan sohbette alt ajanlar ana modelde kalır.
 
 Katman yerine gerçek bir model adı yazarsanız o ad aynen kullanılır. Ad başka bir model ailesine aitse (ör. Claude Code için `gemini-*`, Gemini CLI için `sonnet`), o araçta ajan ana modelle çalışır ve kurulum bir kez uyarır. Katmanlar her araçta çalıştığı için birden fazla araç kullanıyorsanız katman yazmak en güvenlisidir.
 
@@ -584,6 +616,7 @@ Mevcut hook'ların korunduğunu ve lint hatası anında commit'in durduğunu ken
 │   ├── agents.tsv                  # Ajan kataloğu: etiket, rol, kısa açıklama, model katmanı (tek kaynak)
 │   ├── models.conf                 # Model katmanlarının araç karşılıkları (Claude: haiku/sonnet/opus, Gemini: flash-lite/flash/pro)
 │   ├── profiles.conf               # Kurulum profilleri (full, web, mobile, backend, game, minimal)
+│   ├── rules/model-selection.md    # Göreve model seçme ve hata kaydı kuralı
 │   └── rules/stack-advisor.md      # /stack için teknoloji ve mimari öneri tablosu
 ├── stacks/                         # Teknoloji paketleri: stacks.tsv + dotnet.md, node.md, python.md, react.md, flutter.md ...
 ├── workflows/                      # Antigravity & VS Code Slash (/komut) İş Akışları
@@ -621,6 +654,7 @@ Mevcut hook'ların korunduğunu ve lint hatası anında commit'in durduğunu ken
 │   ├── olaf-budget.sh / .ps1       # Oturum token bütçesi ve Claude Code kancaları (uyarı, otomatik devir)
 │   ├── olaf-knowledge.sh / .ps1    # Projeler arası ortak bilgi (~/.olaf/knowledge)
 │   ├── olaf-stats.sh / .ps1        # Ajan başına gerçek token kullanımı ve görev dağılımı
+│   ├── olaf-model.sh / .ps1        # Review bulgularını modele göre sayar, göreve uygun modeli seçer
 │   ├── olaf-spec.sh / .ps1         # Spec ile geliştirme: onay kapıları, görev bazlı okuma, doğrulama (/spec)
 │   ├── olaf-spec-test.sh           # Spec senaryosu (bash ve PowerShell karşılaştırılır)
 │   ├── olaf-features-test.sh       # Pano, bütçe, ortak bilgi ve istatistik testleri (bash ve PowerShell karşılaştırılır)

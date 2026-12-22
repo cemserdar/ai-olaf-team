@@ -230,5 +230,61 @@ for impl in "${INIT_IMPLS[@]}"; do
 done
 
 echo
+echo "== olaf-model (hata geçmişine göre model) =="
+unset CLAUDECODE   # testler Claude Code içinde de aynı sonucu versin
+for impl in "${IMPLS[@]}"; do
+    P="$WORK/model-$impl"; mkdir -p "$P/.olaf/memory"; L="$P/.olaf/memory/model-log.tsv"; O="$WORK/model-$impl.out"; : > "$O"
+    printf 'ide=agents,claude\nmodel.docs=claude-haiku-5-5\nmodel.legal=inherit\n' > "$P/.olaf/config"
+    printf '# x\npm\t01\tlarge\tr\nbackend\t04\tmedium\tr\nqa\t12\tmedium\tr\ndocs\t14\tclaude-haiku-5-5\tr\nlegal\t15\tinherit\tr\n' > "$P/.olaf/agents.tsv"
+    m() { out="$(run "$impl" olaf-model "$@" --root "$P" 2>&1)"; rc=$?; printf '%s\n[%s]\n' "$out" "$rc" >> "$O"; }
+    m report; check "[$impl] boş geçmiş" '[ $rc -eq 0 ] && [ "$out" = "Son 60 günde review kaydı yok." ]'
+    m pick task-01 --agent backend; check "[$impl] normal iş: katmanın modeli" '[ "$out" = "sonnet | TASK-01 @backend | medium katmanı" ]'
+    m pick TASK-01 --agent backend --level easy; check "[$impl] kolay iş: bir alt katman" 'case "$out" in "haiku |"*) true ;; *) false ;; esac'
+    m pick TASK-01 --agent backend --level zor; check "[$impl] zor iş: bir üst katman" 'case "$out" in "opus |"*) true ;; *) false ;; esac'
+    m pick TASK-01 --agent pm --level easy; check "[$impl] @pm kolay işte de yüksek model" 'case "$out" in "opus |"*) true ;; *) false ;; esac'
+    m pick TASK-02 --agent docs; check "[$impl] elle seçilen model değişmez" 'case "$out" in "claude-haiku-5-5 | "*"elle seçili"*) true ;; *) false ;; esac'
+    m pick TASK-03 --agent legal; m review TASK-03 --high 1; check "[$impl] inherit: model bilinmeden kayıt yok (rc=$rc)" '[ $rc -eq 2 ]'
+    m review TASK-99 --high 1; check "[$impl] pick yoksa --agent/--model istenir (rc=$rc)" '[ $rc -eq 2 ]'
+    m review TASK-01 --high -1; check "[$impl] geçersiz sayı reddedilir (rc=$rc)" '[ $rc -eq 2 ]'
+    m pick TASK-01 --agent backend; m review TASK-01 --high 2 --note "a	b|c"
+    m review TASK-01 --high 1 --medium 08 --low 4   # aynı işin ikinci incelemesi: tek iş
+    m pick TASK-02 --agent backend; m review TASK-02 --medium 1
+    m pick TASK-03 --agent backend; check "[$impl] 2 iş: henüz elenmez" 'case "$out" in "sonnet |"*) true ;; *) false ;; esac'
+    m review TASK-03
+    m report; check "[$impl] tablo: 3 iş, 3 yüksek, 9 orta, 6.0 puan, kullanma" 'echo "$out" | grep -Eq "^  @backend sonnet +3 +3 +9 +4 +6\.0  kullanma$"'
+    m pick TASK-04 --agent backend; check "[$impl] çok hatalı model atlanır" 'case "$out" in "opus |"*"atlandı: sonnet | @backend için kullanma: sonnet") true ;; *) false ;; esac'
+    m pick TASK-04 --agent qa; check "[$impl] başka ajan etkilenmez" 'case "$out" in "sonnet |"*) true ;; *) false ;; esac'
+    m tiers --ide claude; check "[$impl] tiers yalnızca değişeni basar" '[ "$out" = "backend	large" ]'
+    m tiers --ide gemini; check "[$impl] geçmiş araca özel" '[ -z "$out" ]'
+    for n in 1 2 3; do m review TASK-2$n --agent backend --model claude-opus-5-6 --high 1; done
+    m pick TASK-05 --agent backend; check "[$impl] hepsi kötüyse en az hatalısı" 'case "$out" in "opus |"*"uygun model kalmadı"*) true ;; *) false ;; esac'
+    # Cursor / Copilot / Codex: model alt ajan dosyasına yazılır
+    mkdir -p "$P/.cursor/agents" "$P/.github/agents" "$P/.codex/agents"
+    printf -- '---\nname: olaf-qa\nmodel: grok-4.7\n---\nmodel: gövde\n' | tee "$P/.cursor/agents/olaf-qa.md" > "$P/.github/agents/olaf-qa.agent.md"
+    printf 'name = "olaf-qa"\ndeveloper_instructions = """\nmodel = "gövde"\n"""\n' > "$P/.codex/agents/olaf-qa.toml"
+    m pick TASK-08 --agent qa --ide cursor --level easy; check "[$impl] Cursor dosyasına yazılır, gövde değişmez" 'case "$out" in "composer-2.5 |"*) true ;; *) false ;; esac && [ "$(grep -c "^model: composer-2.5$" "$P/.cursor/agents/olaf-qa.md")" = 1 ] && grep -qx "model: gövde" "$P/.cursor/agents/olaf-qa.md"'
+    m pick TASK-08 --agent qa --ide copilot; check "[$impl] Copilot dosyasına yazılır" 'grep -qx "model: claude-sonnet-5.5" "$P/.github/agents/olaf-qa.agent.md"'
+    m pick TASK-08 --agent qa --ide codex; check "[$impl] Codex dosyasına model satırı eklenir" '[ "$(sed -n 2p "$P/.codex/agents/olaf-qa.toml")" = "model = \"gpt-6.2-sol\"" ] && grep -qx "model = \"gövde\"" "$P/.codex/agents/olaf-qa.toml"'
+    for n in 1 2 3; do m pick TASK-3$n --agent qa --ide codex; m review TASK-3$n --high 1; done
+    m pick TASK-34 --agent qa --ide codex; check "[$impl] Codex'te de çok hatalı model atlanır" 'case "$out" in "gpt-6.3-astra |"*"kullanma: gpt-sol") true ;; *) false ;; esac && grep -qx "model = \"gpt-6.3-astra\"" "$P/.codex/agents/olaf-qa.toml"'
+    echo 'tier.codex.large=gpt-6.1-terra' >> "$P/.olaf/config"
+    m pick TASK-35 --agent qa --ide codex; check "[$impl] tier.codex.large ayarı geçerli" 'case "$out" in "gpt-6.1-terra |"*) true ;; *) false ;; esac'
+    m pick TASK-36 --agent backend --ide cursor; m review TASK-36; check "[$impl] alt ajan dosyası yoksa model kaydı tahmin edilmez (rc=$rc)" '[ $rc -eq 2 ]'
+    sed -i.bak 's/^ide=.*/ide=agents,cursor,codex/' "$P/.olaf/config"
+    m pick TASK-37 --agent qa; check "[$impl] birden çok araçta --ide istenir (rc=$rc)" '[ $rc -eq 2 ]'
+    sed -i.bak 's/^ide=.*/ide=agents,claude/' "$P/.olaf/config"
+    cat "$P/.cursor/agents/olaf-qa.md" "$P/.github/agents/olaf-qa.agent.md" "$P/.codex/agents/olaf-qa.toml" >> "$O"
+    m pick TASK-06 --agent backend --ide none; m review TASK-06 --high 1; check "[$impl] model verilemeyen araç: --model istenir (rc=$rc)" '[ $rc -eq 2 ]'
+    m review TASK-06 --high 1 --model gpt-5; check "[$impl] gerçek model adıyla kayıt" '[ $rc -eq 0 ]'
+    m report
+    for n in 1 2 3; do printf '2020-01-0%s\treview\tESKI-%s\tqa\tsonnet\t9\t0\t0\t\n' $n $n >> "$L"; done
+    m pick TASK-07 --agent qa; check "[$impl] 60 günden eski kayıt sayılmaz" 'case "$out" in "sonnet |"*) true ;; *) false ;; esac'
+    check "[$impl] not alanı satırı bozmaz" '[ "$(awk -F"\t" "NF != 9" "$L" | wc -l | tr -d " ")" = 0 ]'
+done
+if [ ${#IMPLS[@]} -gt 1 ]; then
+    check "bash ve PowerShell: aynı çıktı ve aynı kayıt" 'diff "$WORK/model-sh.out" "$WORK/model-ps.out" && diff "$WORK/model-sh/.olaf/memory/model-log.tsv" "$WORK/model-ps/.olaf/memory/model-log.tsv"'
+fi
+
+echo
 echo "TEST ÖZETİ: $PASS GEÇTİ, $FAIL BAŞARISIZ"
 [ "$FAIL" -eq 0 ]

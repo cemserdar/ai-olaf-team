@@ -162,7 +162,7 @@ if ($central) {
     $names = @(Read-Lines (Join-Path $central "core/profiles.conf") | Where-Object { $_ -and -not $_.StartsWith("#") } | ForEach-Object { ($_ -split "=")[0] })
     if ($names.Count -gt 0) { $profiles += "," + ($names -join ",") }
 }
-$ides = "agents,antigravity,claude,skills,gemini,copilot,vscode,none,all"
+$ides = "agents,antigravity,claude,skills,gemini,copilot,cursor,codex,vscode,none,all"
 
 # --- .olaf/config
 $configFile = Join-Path $o "config"
@@ -217,6 +217,10 @@ if (-not (Test-Path -LiteralPath $configFile)) {
                 Err ".olaf/config: '$key' bilinmeyen ajan için model ayarı"; $configBad++; $keep = $false
             } elseif (-not ($val -cmatch '^[A-Za-z0-9._:/@-]+$')) {
                 Err ".olaf/config: '$key' değeri geçersiz: '$val' (small, medium, large, inherit veya model adı)"; $configBad++; $keep = $false
+            }
+        } elseif ($key.StartsWith("tier.")) {
+            if (-not ($key -cmatch '^tier\.(claude|gemini|cursor|copilot|codex)\.(small|medium|large)$') -or -not ($val -cmatch '^[A-Za-z0-9._:/@-]+$')) {
+                Err ".olaf/config: '$key=$val' geçersiz (biçim: tier.<claude|gemini|cursor|copilot|codex>.<small|medium|large>=<model>)"; $configBad++; $keep = $false
             }
         } elseif ($key -eq "budget.limit") {
             if (-not ($val -match '^[0-9]+$')) {
@@ -433,7 +437,9 @@ if ($script:needConfig) {
                 elseif ($p -eq "CLAUDE.md" -or $p.StartsWith(".claude/")) { $id = "claude" }
                 elseif ($p.StartsWith(".agents/skills/")) { $id = "skills" }
                 elseif ($p -eq "GEMINI.md" -or $p.StartsWith(".gemini/")) { $id = "gemini" }
-                elseif ($p -eq ".github/copilot-instructions.md") { $id = "copilot" }
+                elseif ($p -eq ".github/copilot-instructions.md" -or $p.StartsWith(".github/agents/")) { $id = "copilot" }
+                elseif ($p.StartsWith(".cursor/")) { $id = "cursor" }
+                elseif ($p.StartsWith(".codex/")) { $id = "codex" }
                 elseif ($p.StartsWith(".vscode/")) { $id = "vscode" }
                 if ($id -and -not ($ideG -contains $id)) { $ideG += $id }
             }

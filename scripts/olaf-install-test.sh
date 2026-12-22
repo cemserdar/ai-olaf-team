@@ -135,8 +135,38 @@ for impl in "${IMPLS[@]}"; do
     check "seçici: orkestratör small, default önerilene döndü" 'grep -qx "model.orchestrator=small" .olaf/config && ! grep -q "^model.default=" .olaf/config'
     check "seçici: ajan bazında (Enter, '-', 1, model adı)" '! grep -q "^model.architect=" .olaf/config && ! grep -q "^model.backend=" .olaf/config && grep -qx "model.qa=large" .olaf/config && grep -qx "model.docs=claude-haiku-5-5" .olaf/config'
     check "seçici sonrası alt ajanlar" 'grep -qx "model: opus" .claude/agents/olaf-architect.md && grep -qx "model: sonnet" .claude/agents/olaf-backend.md && grep -qx "model: opus" .claude/agents/olaf-qa.md && grep -qx "model: claude-haiku-5-5" .claude/agents/olaf-docs.md'
+    # Hata geçmişi: sonnet @backend için elenir; elle seçilen @qa ve Gemini tarafı değişmez
+    for n in 1 2 3; do printf '%s\treview\tTASK-0%s\tbackend\tsonnet\t1\t1\t0\t\n%s\treview\tTASK-1%s\tqa\topus\t2\t0\t0\t\n' "$(date +%F)" $n "$(date +%F)" $n; done > .olaf/memory/model-log.tsv
+    run_init "$impl" --model orchestrator=auto > out.log 2>&1
+    check "hata geçmişi: @backend opus'a çıktı" 'grep -qx "model: opus" .claude/agents/olaf-backend.md && grep -q "^backend	04	medium	" .olaf/agents.tsv'
+    check "hata geçmişi araca özel (Gemini @backend flash)" 'grep -qx "model: flash" .gemini/agents/olaf-backend.md'
+    check "elle seçilen model geçmişe rağmen korunur" 'grep -qx "model: opus" .claude/agents/olaf-qa.md && grep -q "^qa	12	large	" .olaf/agents.tsv'
+    check "orchestrator=auto → /pm opus" 'grep -qx "model: opus" .claude/skills/pm/SKILL.md'
+    run_init "$impl" --model orchestrator=inherit > out.log 2>&1
+    check "orchestrator=inherit → /pm oturum modeliyle" '! grep -q "^model:" .claude/skills/pm/SKILL.md'
+    check "olaf-model ve models.conf kuruldu, geçmiş korundu" '[ -f .olaf/scripts/olaf-model.ps1 ] && [ -f .olaf/models.conf ] && [ "$(wc -l < .olaf/memory/model-log.tsv | tr -d " ")" = 6 ]'
     run_init "$impl" --ide agents > out.log 2>&1
     check "gemini kapatılınca .gemini kaldırıldı" '[ ! -d .gemini ]'
+
+    echo "== [$impl] M. Cursor, Copilot ve Codex alt ajanları =="
+    new_repo "m-$impl"; cd "$WORK/m-$impl" || exit 1
+    mkdir -p .github/agents .codex && echo "kendi ajanım" > .github/agents/benim.agent.md && echo "kendi" > .codex/config.toml && echo "elle" > .github/agents/olaf-qa.agent.md
+    git add -A && git commit -qm kendi
+    run_init "$impl" --ide cursor,copilot,codex --model backend=sonnet,architect=claude-opus-5-5,docs=gpt-6-luna > out.log 2>&1
+    check "AGENTS.md eklendi" 'grep -qx "ide=agents,cursor,copilot,codex" .olaf/config && [ -f AGENTS.md ]'
+    check "katman → aracın modeli" 'grep -qx "model: grok-4.7" .cursor/agents/olaf-db.md && grep -qx "model: claude-sonnet-5.5" .github/agents/olaf-db.agent.md && grep -qx "model = \"gpt-6.2-sol\"" .codex/agents/olaf-db.toml'
+    check "kısa ad (sonnet) çevrilir, Codex'te ana model" 'grep -qx "model: claude-sonnet-5-6" .cursor/agents/olaf-backend.md && grep -qx "model: claude-sonnet-5.5" .github/agents/olaf-backend.agent.md && ! grep -q "^model" .codex/agents/olaf-backend.toml'
+    check "tam ad araca göre yazılır" 'grep -qx "model: claude-opus-5-5" .cursor/agents/olaf-architect.md && grep -qx "model: claude-opus-5.5" .github/agents/olaf-architect.agent.md && grep -qx "model: gpt-6-luna" .cursor/agents/olaf-docs.md'
+    check "kullanıcının aynı adlı dosyasına dokunulmaz" '[ "$(cat .github/agents/olaf-qa.agent.md)" = elle ] && grep -q "olaf-qa.agent.md size ait" out.log'
+    check "git temiz" '[ -z "$(git status --porcelain --untracked-files=all | grep -v out.log)" ]'
+    if command -v python3 >/dev/null 2>&1 && python3 -c 'import tomllib' 2>/dev/null; then
+        check "Codex dosyaları geçerli TOML" 'python3 -I -c "import tomllib,glob,sys; fs=glob.glob(\".codex/agents/olaf-*.toml\"); [tomllib.load(open(f,\"rb\"))[\"developer_instructions\"] for f in fs]; sys.exit(len(fs)!=16)"'
+    fi
+    echo "tier.cursor.medium=claude-sonnet-5-6" >> .olaf/config
+    run_init "$impl" > out.log 2>&1
+    check "tier.cursor.medium ayarı" 'grep -qx "model: claude-sonnet-5-6" .cursor/agents/olaf-db.md && grep -qx "tier.cursor.medium=claude-sonnet-5-6" .olaf/config'
+    run_init "$impl" --ide agents > out.log 2>&1
+    check "kapatınca yalnızca Olaf dosyaları gider" '[ ! -d .cursor ] && [ ! -d .codex/agents ] && [ -f .codex/config.toml ] && [ -f .github/agents/benim.agent.md ] && [ -f .github/agents/olaf-qa.agent.md ] && [ ! -f .github/agents/olaf-pm.agent.md ]'
 
     echo "== [$impl] K. Teknoloji tespiti ve paketleri =="
     new_repo "k1-$impl"; cd "$WORK/k1-$impl" || exit 1
