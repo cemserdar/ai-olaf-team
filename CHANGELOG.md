@@ -12,10 +12,13 @@ Sürüm yayınlama: `VERSION` dosyasını artırın ve aynı numarayla aşağıy
 ### Eklendi
 - **Hata geçmişine göre model seçimi (`olaf-model`, sh ve ps1):** `review`, bulguları işi yapan modele göre `.olaf/memory/model-log.tsv` dosyasına yazar. `pick`, göreve modeli ajanın katmanına, işin zorluğuna (`easy`, `normal`, `hard`) ve bu geçmişe göre seçer. `report`, model ve ajan başına hata tablosunu gösterir.
 - Son 60 günde bir ajanın en az 3 işinde iş başına ortalama 3 puana (yüksek 3, orta 1) ulaşan model o ajana verilmez; bir üst katman seçilir. `olaf-init` ve `olaf-update` alt ajan dosyalarını da buna göre yazar.
+- **Cursor, Copilot ve Codex alt ajanları:** `--ide cursor` (`.cursor/agents/`), `--ide copilot` (`.github/agents/`) ve `--ide codex` (`.codex/agents/`) her ajanı kendi modeliyle kurar. `pick` seçtiği modeli alt ajan dosyasına yazar, böylece otomatik geçiş bu araçlarda da çalışır.
+- `.olaf/config`: `tier.<araç>.<katman>=<model>` ile katmanın o araçtaki modeli değiştirilebilir.
 - `auto` model değeri: `olaf-init --model default=auto`. Ayar yoksa da aynı davranış geçerlidir. Elle seçilen modeller değiştirilmez.
 - `core/rules/model-selection.md`; `/pm`, `/orchestrate-parallel` ve `/review-all` bu kuralı uygular.
 
 ### Değişti
+- `--ide copilot` ve `--ide all` artık yeni alt ajan dosyalarını da yazar.
 - Claude Code'da `/pm` ve `/orchestrate-parallel`, ayar yapılmasa da yüksek modelle (opus) çalışır. Eski davranış (oturumun modeli) için: `olaf-init --model orchestrator=inherit`.
 - `auto` artık Gemini CLI'nin `auto` takma adı değil, Olaf'ın otomatik seçimi anlamına gelir.
 

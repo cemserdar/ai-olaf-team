@@ -9,7 +9,7 @@
 #   review  TASK-ID [--high N] [--medium N] [--low N] [--agent X] [--model M] [--note "…"]
 #           review sonucunu yazar (bulgu yoksa da). Model verilmezse son pick kaydındaki model
 #   report  model ve ajan başına hata tablosu
-#   Ortak: [--ide claude|gemini|none] [--root <proje>]
+#   Ortak: [--ide claude|gemini|cursor|copilot|codex|none] [--root <proje>]
 # Kural: son 60 günde en az 3 işi incelenen ve iş başına 3+ puan alan model o ajana verilmez,
 # bir üst katman seçilir. Puan: yüksek = 3, orta = 1, düşük = 0. Elle seçilen model değiştirilmez.
 # Çıkış kodları: 0 tamam, 2 kullanım hatası
@@ -69,11 +69,18 @@ function Get-Conf([string]$key) {
     return ""
 }
 $ide = $opt.ide
-if ($ide -eq "") {
+if ($ide -eq "" -and $cmd -eq "pick") {
     $ides = (Get-Conf "ide") -split ','
-    $ide = if ($ides -ccontains "claude") { "claude" } elseif ($ides -ccontains "gemini") { "gemini" } else { "none" }
+    $tools = @(@("claude", "gemini", "cursor", "copilot", "codex") | Where-Object { $ides -ccontains $_ })
+    if ($tools.Count -eq 1) { $ide = $tools[0] }
+    elseif ($tools.Count -gt 1) {
+        # Birden çok araç kurulu: çalışan araç kendini belli etmiyorsa tahmin edilmez
+        if ($env:CLAUDECODE -and $tools -ccontains "claude") { $ide = "claude" }
+        else { Die "birden çok araç kurulu ($($tools -join ', ')); şu an çalıştığın aracı --ide ile yaz." }
+    }
 }
-if (@("claude", "gemini", "none") -cnotcontains $ide) { Die "--ide claude, gemini veya none olmalı." }
+if ($ide -eq "") { $ide = "none" }
+if (@("claude", "gemini", "cursor", "copilot", "codex", "none") -cnotcontains $ide) { Die "--ide claude, gemini, cursor, copilot, codex veya none olmalı." }
 $level = switch -CaseSensitive ($opt.level) { "easy" { "easy" } "kolay" { "easy" } "normal" { "normal" } "hard" { "hard" } "zor" { "hard" } default { "" } }
 if (-not $level) { Die "--level easy, normal veya hard olmalı." }
 
@@ -81,6 +88,7 @@ if (-not $level) { Die "--level easy, normal veya hard olmalı." }
 $modelLines = @(Get-Lines $modelsFile)
 function Get-TierModel([string]$tier) {
     if ($ide -ne "none") {
+        $own = Get-Conf "tier.$ide.$tier"; if ($own) { return $own }
         foreach ($l in $modelLines) { if ($l.StartsWith("$ide.$tier=", [StringComparison]::Ordinal)) { return $l.Substring("$ide.$tier=".Length) } }
     }
     return $tier
@@ -101,6 +109,9 @@ function Get-Canon([string]$name) {
     $s = $name.ToLowerInvariant()
     foreach ($f in @("haiku", "sonnet", "opus", "fable")) { if ($s.Contains($f)) { return $f } }
     if ($s -eq "best") { return "opus" }
+    if ($s.Contains("composer")) { return "composer" }
+    if ($s.StartsWith("grok")) { return "grok" }
+    if ($s.StartsWith("gpt")) { foreach ($f in @("luna", "terra", "sol", "astra")) { if ($s.Contains($f)) { return "gpt-$f" } } }
     if ($s.StartsWith("gemini")) { foreach ($f in @("flash-lite", "flash", "pro")) { if ($s.Contains($f)) { return $f } } }
     return $s
 }
@@ -148,12 +159,44 @@ function Resolve-Tier([string]$key, [string]$base) {
     $skipped = @(); $best = $null; $pickTier = ""
     foreach ($t in $order[$from..2]) {
         $m = Get-TierModel $t
-        $k = "$key`t$m"
+        $k = "$key`t$(Get-Canon $m)"
         if (-not $stats.ContainsKey($k) -or $stats[$k].v -ne "kullanma") { return @{ tier = $t; skipped = $skipped; allbad = $false } }
         $skipped += $m
         if ($null -eq $best -or $stats[$k].t -le $best) { $best = $stats[$k].t; $pickTier = $t }
     }
     return @{ tier = $pickTier; skipped = $skipped; allbad = $true }
+}
+
+# Alt ajan dosyası ve içindeki model satırı. Claude Code modeli başlatma parametresiyle alır;
+# diğer araçlarda seçilen model alt ajan başlatılmadan hemen önce dosyaya yazılır.
+function Get-AgentRel([string]$key) {
+    if ($ide -eq "copilot") { return ".github/agents/olaf-$key.agent.md" }
+    if ($ide -eq "codex") { return ".codex/agents/olaf-$key.toml" }
+    return ".$ide/agents/olaf-$key.md"
+}
+function Get-FileModel([string]$path) {
+    $n = 0
+    foreach ($l in (Get-Lines $path)) {
+        if ($l -ceq "---") { $n++; if ($n -eq 2) { break }; continue }
+        if ($l.StartsWith("developer_instructions")) { break }
+        if ($l -cmatch '^model(:| =) *(.*)$') { return $Matches[2].Replace('"', '') }
+    }
+    return "inherit"
+}
+function Set-FileModel([string]$path, [string]$name) {
+    $full = (Resolve-Path -LiteralPath $path).Path
+    $row = if ($ide -eq "codex") { "model = `"$name`"" } else { "model: $name" }
+    $n = 0; $done = $false
+    $out = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($l in ([System.IO.File]::ReadAllText($full, $utf8) -split "`n")) {
+        if (-not $done) {
+            if ($l.StartsWith("---")) { $n++ }
+            if ($n -eq 2 -or $l.StartsWith("developer_instructions")) { $out.Add($row); $done = $true }
+            elseif ($l -cmatch '^model(:| =)') { $out.Add($row); $done = $true; continue }
+        }
+        $out.Add($l)
+    }
+    [System.IO.File]::WriteAllText($full, ($out -join "`n"), $utf8)
 }
 
 function Add-LogRow([string[]]$fields) {
@@ -183,7 +226,9 @@ switch ($cmd) {
         Read-Stats
         $pin = Get-Pinned $agent
         if ($pin) {
-            $choice = if (@("small", "medium", "large") -ccontains $pin) { Get-TierModel $pin } else { $pin }
+            $file = Join-Path $root (Get-AgentRel $agent)
+            if ($ide -ne "none" -and (Test-Path -LiteralPath $file)) { $choice = Get-FileModel $file }   # olaf-init araca göre çevirdi
+            else { $choice = if (@("small", "medium", "large") -ccontains $pin) { Get-TierModel $pin } else { $pin } }
             $why = "elle seçili; alt ajanı model parametresi vermeden başlat"
         } else {
             $start = switch ("${level}:$base") {
@@ -197,6 +242,11 @@ switch ($cmd) {
         }
         $avoid = @(Get-SortedStats | Where-Object { $_.agent -ceq $agent -and $_.v -eq "kullanma" } | ForEach-Object { $_.model }) -join ", "
         $rec = $choice
+        if (-not $pin -and @("none", "claude") -cnotcontains $ide) {
+            $rel = Get-AgentRel $agent; $file = Join-Path $root $rel
+            if (Test-Path -LiteralPath $file) { Set-FileModel $file $choice; $why += "; $rel içine yazıldı" }
+            else { $rec = "?"; $why += "; alt ajan dosyası yok, model uygulanamaz (olaf-init --ide ile ekle)" }
+        }
         if ($ide -eq "none") {
             # Bu araçlarda alt ajana model verilemez: gerçekte çalışan modeli review --model bildirir
             $rec = "?"; $why += "; gerçekte çalışan modeli review --model ile yaz"

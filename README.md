@@ -275,7 +275,9 @@ Ek IDE köprüleri isteğe bağlıdır ve `--ide` ile seçilir (Windows'ta `-Ide
 | `claude` | `CLAUDE.md`, `.claude/agents/olaf-*.md`, `.claude/skills/<komut>/SKILL.md` | Claude Code: her ajan kendi modeliyle gerçek bir alt ajan olur (`olaf-docs` → haiku, `olaf-architect` → opus), `/pm` gibi komutlar yerel slash komutu olur; orkestratör modeli seçildiyse `/pm` o modelle çalışır |
 | `skills` | `.agents/skills/<komut>/SKILL.md` | Agent Skills standardını okuyan araçlar (Codex vb.): `/pm`, `/olaf-train` gibi komutlar ihtiyaç anında yüklenir |
 | `gemini` | `GEMINI.md`, `.gemini/agents/olaf-*.md` | Gemini CLI / Gemini Code Assist; Gemini CLI'de her ajan kendi modeliyle bir alt ajan olur (`@olaf-docs` gibi) |
-| `copilot` | `.github/copilot-instructions.md` | AGENTS.md'yi okumayan eski Copilot sürümleri |
+| `copilot` | `.github/copilot-instructions.md`, `.github/agents/olaf-*.agent.md` | VS Code ve Copilot CLI: her ajan kendi modeliyle bir özel ajan olur |
+| `cursor` | `AGENTS.md`, `.cursor/agents/olaf-*.md` | Cursor: her ajan kendi modeliyle bir alt ajan olur |
+| `codex` | `AGENTS.md`, `.codex/agents/olaf-*.toml` | Codex: her ajan kendi modeliyle bir alt ajan olur (komutlar için `skills` ekleyin) |
 | `vscode` | `.vscode/tasks.json` | VS Code'da "Olaf Team: Projeyi Tara ve Güncelle" görevi |
 | `all` / `none` | hepsi / hiçbiri | `none` ile proje kökünde hiçbir dosya oluşmaz |
 
@@ -288,7 +290,7 @@ olaf-init --ide none                   # proje köküne hiç dokunma
 olaf-init --ide agents,claude          # Claude Code alt ajanları ve slash komutlarıyla birlikte
 ```
 
-Yerel formattaki dosyalar (`.claude/`, `.gemini/agents/`, `.agents/skills/`) yalnızca birkaç satırlık yönlendirmelerdir; asıl içerik `.olaf/` içinde kalır, git dışında tutulur ve `--ide` seçiminden çıkarıldığında silinir. Kendi yazdığınız skill ve alt ajan dosyalarına dokunulmaz. Not: Claude Code alt ajan açıklamalarını her oturumda bağlama ekler; 16 ajanla bu yaklaşık 800 token eder, profil kullanırsanız daha az.
+Yerel formattaki dosyalar (`.claude/`, `.gemini/agents/`, `.cursor/agents/`, `.github/agents/`, `.codex/agents/`, `.agents/skills/`) yalnızca birkaç satırlık yönlendirmelerdir; asıl içerik `.olaf/` içinde kalır, git dışında tutulur ve `--ide` seçiminden çıkarıldığında silinir. Kendi yazdığınız skill ve alt ajan dosyalarına dokunulmaz. Not: Claude Code alt ajan açıklamalarını her oturumda bağlama ekler; 16 ajanla bu yaklaşık 800 token eder, profil kullanırsanız daha az.
 
 ### 🎯 Profiller: Yalnızca Gereken Ajanları Kurun
 
@@ -387,7 +389,8 @@ model.backend=auto                   # otomatik seçim (default'u ezer)
 - Large katmanlı ajanlar (`@pm`, `@architect`, `@security`) kolay işte de düşürülmez.
 - Elle seçtiğiniz model değiştirilmez; geçmişi kötüyse `pick` "kullanma" diye uyarır.
 - Kayıt `.olaf/memory/model-log.tsv` dosyasındadır; silerseniz geçmiş sıfırlanır.
-- Alt ajana model verilemeyen araçlarda (Cursor, Copilot, Codex...) model kendiliğinden değişmez. `review` komutuna `--model <ad>` yazılırsa hata tablosu orada da tutulur.
+- Gemini CLI, Cursor, Copilot ve Codex'te `pick` seçtiği modeli `olaf-<ajan>` dosyasına yazar; alt ajan o modelle başlar. Birden çok araç kuruluysa `@pm` çalıştığı aracı `--ide` ile belirtir.
+- Alt ajana model verilemeyen araçlarda (Antigravity, Cline) model kendiliğinden değişmez. `review` komutuna `--model <ad>` yazılırsa hata tablosu orada da tutulur.
 
 **Hangi araçta nasıl uygulanır?**
 
@@ -395,7 +398,21 @@ model.backend=auto                   # otomatik seçim (default'u ezer)
 |---|---|---|
 | Claude Code (`--ide claude`) | Alt ajanların `model:` alanı; `/pm` ve `/orchestrate-parallel` komutlarının `model:` alanı (varsayılan opus; oturumun modeli için `orchestrator=inherit`) | small → haiku, medium → sonnet, large → opus |
 | Gemini CLI (`--ide gemini`) | `.gemini/agents/olaf-*.md` alt ajanlarının `model:` alanı | small → flash-lite, medium → flash, large → pro |
-| Antigravity, Cursor, Copilot, Codex... | Ajan başına model desteklemedikleri için `@pm` görev dağıtırken `.olaf/agents.tsv` dosyasındaki modeli dikkate alır | — |
+| Cursor (`--ide cursor`) | `.cursor/agents/olaf-*.md` alt ajanlarının `model:` alanı | small → composer-2.5, medium → grok-4.7, large → claude-opus-5-6 |
+| Copilot, VS Code ve Copilot CLI (`--ide copilot`) | `.github/agents/olaf-*.agent.md` özel ajanlarının `model:` alanı | small → claude-haiku-5.5, medium → claude-sonnet-5.5, large → claude-opus-5.5 |
+| Codex (`--ide codex`) | `.codex/agents/olaf-*.toml` alt ajanlarının `model` alanı | small → gpt-6-luna, medium → gpt-6.2-sol, large → gpt-6.3-astra |
+| Antigravity, Cline... | Ajan başına model yok; `@pm` görev dağıtırken `.olaf/agents.tsv` dosyasındaki modeli dikkate alır | — |
+
+Planınızda olmayan bir model varsa katmanın karşılığını `.olaf/config` içinde değiştirin, `olaf-update` korur:
+```text
+tier.cursor.large=grok-4.7
+tier.codex.large=gpt-6.2-sol
+```
+
+**Araçların kendi sınırları:**
+- Claude Code dışındaki araçlarda `/pm` ana sohbette, sizin seçtiğiniz modelle çalışır. Orkestratörün yüksek modelle çalışması için sohbetin modelini büyük seçin.
+- VS Code'da Copilot, alt ajana ana sohbetin maliyet sınıfından pahalı model vermez.
+- Cursor, planda olmayan ya da yöneticinin kapattığı modelin yerine uyumlu başka bir model kullanır. Kişisel Anthropic API anahtarıyla çalışan sohbette alt ajanlar ana modelde kalır.
 
 Katman yerine gerçek bir model adı yazarsanız o ad aynen kullanılır. Ad başka bir model ailesine aitse (ör. Claude Code için `gemini-*`, Gemini CLI için `sonnet`), o araçta ajan ana modelle çalışır ve kurulum bir kez uyarır. Katmanlar her araçta çalıştığı için birden fazla araç kullanıyorsanız katman yazmak en güvenlisidir.
 

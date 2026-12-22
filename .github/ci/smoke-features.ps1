@@ -95,6 +95,11 @@ foreach ($n in 1..3) {
 }
 $r = Run 'olaf-model' @('pick', 'TASK-04', '--agent', 'backend', '--root', $proj)
 Check "çok hatalı model atlanır" ($r.out.StartsWith('opus |') -and $r.out.Contains('kullanma: sonnet'))
+New-Item -ItemType Directory -Force -Path (Join-Path $proj '.codex\agents') | Out-Null
+$toml = Join-Path $proj '.codex\agents\olaf-backend.toml'
+[System.IO.File]::WriteAllText($toml, "name = `"olaf-backend`"`nmodel = `"x`"`ndeveloper_instructions = `"ş`"`n", $utf8)
+$r = Run 'olaf-model' @('pick', 'TASK-05', '--agent', 'backend', '--ide', 'codex', '--root', $proj)
+Check "Codex dosyasına yazılır" ([System.IO.File]::ReadAllText($toml, $utf8) -ceq "name = `"olaf-backend`"`nmodel = `"gpt-6.2-sol`"`ndeveloper_instructions = `"ş`"`n")
 $r = Run 'olaf-model' @('report', '--root', $proj)
 Check "report" ($r.out -match '@backend sonnet\s+3\s+3\s+0\s+0\s+3\.0\s+kullanma')
 

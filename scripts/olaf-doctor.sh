@@ -133,7 +133,7 @@ PROFILES="custom"
 if [[ -n "$CENTRAL" && -f "$CENTRAL/core/profiles.conf" ]]; then
     PROFILES="$PROFILES,$(grep -v '^#' "$CENTRAL/core/profiles.conf" | cut -d= -f1 | grep . | tr '\n' ',' | sed 's/,$//')"
 fi
-IDES="agents,antigravity,claude,skills,gemini,copilot,vscode,none,all"
+IDES="agents,antigravity,claude,skills,gemini,copilot,cursor,codex,vscode,none,all"
 
 # --- .olaf/config
 CONFIG="$O/config"
@@ -188,6 +188,10 @@ else
                 fi
                 if [[ -z "$val" || ! "$val" =~ ^[A-Za-z0-9._:/@-]+$ ]]; then
                     err ".olaf/config: '$key' değeri geçersiz: '$val' (small, medium, large, inherit veya model adı)"; CONFIG_BAD=$((CONFIG_BAD + 1)); continue
+                fi ;;
+            tier.*)
+                if [[ ! "$key" =~ ^tier\.(claude|gemini|cursor|copilot|codex)\.(small|medium|large)$ || ! "$val" =~ ^[A-Za-z0-9._:/@-]+$ ]]; then
+                    err ".olaf/config: '$key=$val' geçersiz (biçim: tier.<claude|gemini|cursor|copilot|codex>.<small|medium|large>=<model>)"; CONFIG_BAD=$((CONFIG_BAD + 1)); continue
                 fi ;;
             budget.limit)
                 if [[ ! "$val" =~ ^[0-9]+$ ]]; then
@@ -396,7 +400,8 @@ if $NEED_CONFIG; then
                 case "$p" in
                     AGENTS.md) add_ide agents ;; .agents/workflows/*) add_ide antigravity ;;
                     CLAUDE.md|.claude/*) add_ide claude ;; .agents/skills/*) add_ide skills ;;
-                    GEMINI.md|.gemini/*) add_ide gemini ;; .github/copilot-instructions.md) add_ide copilot ;;
+                    GEMINI.md|.gemini/*) add_ide gemini ;; .github/copilot-instructions.md|.github/agents/*) add_ide copilot ;;
+                    .cursor/*) add_ide cursor ;; .codex/*) add_ide codex ;;
                     .vscode/*) add_ide vscode ;;
                 esac
             done < "$O/managed-paths"

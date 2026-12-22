@@ -10,7 +10,7 @@
 #   review  TASK-ID [--high N] [--medium N] [--low N] [--agent X] [--model M] [--note "…"]
 #           review sonucunu yazar (bulgu yoksa da). Model verilmezse son pick kaydındaki model
 #   report  model ve ajan başına hata tablosu
-#   Ortak: [--ide claude|gemini|none] [--root <proje>]
+#   Ortak: [--ide claude|gemini|cursor|copilot|codex|none] [--root <proje>]
 # Kural: son 60 günde en az 3 işi incelenen ve iş başına 3+ puan alan model o ajana verilmez,
 # bir üst katman seçilir. Puan: yüksek = 3, orta = 1, düşük = 0. Elle seçilen model değiştirilmez.
 # Çıkış kodları: 0 tamam, 2 kullanım hatası
@@ -59,16 +59,28 @@ ID="$(clean "$ID" | tr '[:lower:]' '[:upper:]')"
 AGENT="$(clean "$AGENT")"; MODEL="$(clean "$MODEL")"; NOTE="$(clean "$NOTE")"
 config_get() { [ -f "$CONFIG" ] || return 0; sed -n "s/^$1=//p" "$CONFIG" | head -n 1 | tr -d '\r'; }
 
-if [ -z "$IDE" ]; then
-    case ",$(config_get ide)," in *,claude,*) IDE=claude ;; *,gemini,*) IDE=gemini ;; *) IDE=none ;; esac
+if [ -z "$IDE" ] && [ "$CMD" = pick ]; then
+    TOOLS=""; COUNT=0
+    for t in claude gemini cursor copilot codex; do
+        case ",$(config_get ide)," in *",$t,"*) TOOLS="${TOOLS:+$TOOLS, }$t"; COUNT=$((COUNT + 1)); IDE=$t ;; esac
+    done
+    if [ "$COUNT" -gt 1 ]; then
+        # Birden çok araç kurulu: çalışan araç kendini belli etmiyorsa tahmin edilmez
+        case "${CLAUDECODE:+x}$TOOLS" in
+            xclaude*) IDE=claude ;;
+            *) die "birden çok araç kurulu ($TOOLS); şu an çalıştığın aracı --ide ile yaz." ;;
+        esac
+    fi
 fi
-case "$IDE" in claude|gemini|none) ;; *) die "--ide claude, gemini veya none olmalı." ;; esac
+IDE="${IDE:-none}"
+case "$IDE" in claude|gemini|cursor|copilot|codex|none) ;; *) die "--ide claude, gemini, cursor, copilot, codex veya none olmalı." ;; esac
 case "$LEVEL" in easy|kolay) LEVEL=easy ;; normal) ;; hard|zor) LEVEL=hard ;; *) die "--level easy, normal veya hard olmalı." ;; esac
 
 # Katmanın bu araçtaki model adı (none: katmanın kendisi)
 tier_model() {
     local m=""
-    [ "$IDE" = none ] || m="$(sed -n "s/^$IDE\.$1=//p" "$MODELS" 2>/dev/null | head -n 1 | tr -d '\r')"
+    [ "$IDE" = none ] || m="$(config_get "tier\.$IDE\.$1")"
+    [ "$IDE" = none ] || [ -n "$m" ] || m="$(sed -n "s/^$IDE\.$1=//p" "$MODELS" 2>/dev/null | head -n 1 | tr -d '\r')"
     echo "${m:-$1}"
 }
 # Kurulu ajanın katmanı ya da elle yazılmış model adı
@@ -87,17 +99,21 @@ pinned() {
 # Geçmiş: aynı ailenin adları birleşir (claude-sonnet-5-6 = sonnet). Sonuç STATS değişkeninde,
 # satır: sıra anahtarı, ajan (* = tümü), model, iş, yüksek, orta, düşük, puan x10, karar
 # Aynı göreve yeni pick yapılırsa yeni iş sayılır; aynı işin birden fazla review'ü tek iştir.
+CANON='
+    function canon(s) { s = tolower(s)
+        if (s ~ /haiku/) return "haiku"; if (s ~ /sonnet/) return "sonnet"
+        if (s ~ /opus/ || s == "best") return "opus"; if (s ~ /fable/) return "fable"
+        if (s ~ /composer/) return "composer"; if (s ~ /^grok/) return "grok"
+        if (s ~ /^gpt/) { if (s ~ /luna/) return "gpt-luna"; if (s ~ /terra/) return "gpt-terra"; if (s ~ /sol/) return "gpt-sol"; if (s ~ /astra/) return "gpt-astra" }
+        if (s ~ /^gemini/) { if (s ~ /flash-lite/) return "flash-lite"; if (s ~ /flash/) return "flash"; if (s ~ /pro/) return "pro" }
+        return s }
+'
 STATS=""
 load_stats() {
     [ -f "$LOG" ] || return 0
-    STATS="$(awk -F'\t' -v OFS='\t' -v today="$(date +%Y-%m-%d)" '
+    STATS="$(awk -F'\t' -v OFS='\t' -v today="$(date +%Y-%m-%d)" "$CANON"'
         function jdn(s,   p, a, y, m) { split(s, p, "-"); a = int((14 - p[2]) / 12); y = p[1] + 4800 - a; m = p[2] + 12 * a - 3
             return p[3] + int((153 * m + 2) / 5) + 365 * y + int(y / 4) - int(y / 100) + int(y / 400) }
-        function canon(s) { s = tolower(s)
-            if (s ~ /haiku/) return "haiku"; if (s ~ /sonnet/) return "sonnet"
-            if (s ~ /opus/ || s == "best") return "opus"; if (s ~ /fable/) return "fable"
-            if (s ~ /^gemini/) { if (s ~ /flash-lite/) return "flash-lite"; if (s ~ /flash/) return "flash"; if (s ~ /pro/) return "pro" }
-            return s }
         function add(a, m, k) { k = a "\t" m; if (!((k, job) in seen)) { seen[k, job] = 1; n[k]++ } h[k] += $6; o[k] += $7; l[k] += $8 }
         BEGIN { now = jdn(today) }
         { sub(/\r$/, "") }
@@ -108,7 +124,7 @@ load_stats() {
             v = n[k] < 3 ? "veri az" : (t >= 30 ? "kullanma" : "uygun")
             print sprintf("%09d", 999999999 - t) "\t" k, n[k], h[k], o[k], l[k], t, v } }' "$LOG" | sort)"
 }
-stat_of() { printf '%s\n' "$STATS" | awk -F'\t' -v a="$1" -v m="$2" '$2 == a && $3 == m { print $4 "\t" $5 "\t" $6 "\t" $8 "\t" $9; exit }'; }
+stat_of() { printf '%s\n' "$STATS" | awk -F'\t' -v a="$1" -v m="$2" "$CANON"'BEGIN { m = canon(m) } $2 == a && $3 == m { print $4 "\t" $5 "\t" $6 "\t" $8 "\t" $9; exit }'; }
 
 # resolve <ajan> <temel katman> : TIER (seçilen), SKIPPED (geçmiş yüzünden atlananlar), ALLBAD
 resolve() {
@@ -126,6 +142,30 @@ resolve() {
         esac
     done
     ALLBAD=true
+}
+
+# Alt ajan dosyası ve içindeki model satırı. Claude Code modeli başlatma parametresiyle alır;
+# diğer araçlarda seçilen model alt ajan başlatılmadan hemen önce dosyaya yazılır.
+agent_rel() {
+    case "$IDE" in
+        copilot) echo ".github/agents/olaf-$1.agent.md" ;;
+        codex) echo ".codex/agents/olaf-$1.toml" ;;
+        *) echo ".$IDE/agents/olaf-$1.md" ;;
+    esac
+}
+file_model() {
+    awk '{ sub(/\r$/, "") } /^---$/ { if (++n == 2) exit; next } /^developer_instructions/ { exit }
+        sub(/^model(:| =) */, "") { gsub(/"/, ""); print; exit }' "$1"
+}
+write_file_model() {   # write_file_model <dosya> <model>
+    local toml=0 text
+    [ "$IDE" != codex ] || toml=1
+    text="$(awk -v m="$2" -v toml="$toml" '
+        function put() { print (toml ? "model = \"" m "\"" : "model: " m); done = 1 }
+        !done && (toml ? /^developer_instructions/ : (/^---/ && ++n == 2)) { put() }
+        !done && /^model(:| =)/ { put(); next }
+        { print }' "$1")"
+    [ -n "$text" ] && printf '%s\n' "$text" > "$1"
 }
 
 append() {
@@ -151,8 +191,13 @@ pick)
     [ -n "$BASE" ] || die "@$AGENT kurulu değil (.olaf/agents.tsv)."
     load_stats
     PIN="$(pinned "$AGENT")"
+    REL="$(agent_rel "$AGENT")"
     if [ -n "$PIN" ]; then
-        case "$PIN" in small|medium|large) CHOICE="$(tier_model "$PIN")" ;; *) CHOICE="$PIN" ;; esac
+        if [ "$IDE" != none ] && [ -f "$ROOT/$REL" ]; then
+            CHOICE="$(file_model "$ROOT/$REL")"; CHOICE="${CHOICE:-inherit}"   # olaf-init araca göre çevirdi
+        else
+            case "$PIN" in small|medium|large) CHOICE="$(tier_model "$PIN")" ;; *) CHOICE="$PIN" ;; esac
+        fi
         WHY="elle seçili; alt ajanı model parametresi vermeden başlat"
     else
         case "$LEVEL:$BASE" in
@@ -167,6 +212,10 @@ pick)
     fi
     AVOID="$(printf '%s\n' "$STATS" | awk -F'\t' -v a="$AGENT" '$2 == a && $9 == "kullanma" { r = r (r == "" ? "" : ", ") $3 } END { print r }')"
     REC="$CHOICE"
+    if [ -z "$PIN" ] && [ "$IDE" != none ] && [ "$IDE" != claude ]; then
+        if [ -f "$ROOT/$REL" ]; then write_file_model "$ROOT/$REL" "$CHOICE"; WHY="$WHY; $REL içine yazıldı"
+        else REC="?"; WHY="$WHY; alt ajan dosyası yok, model uygulanamaz (olaf-init --ide ile ekle)"; fi
+    fi
     if [ "$IDE" = none ]; then
         # Bu araçlarda alt ajana model verilemez: gerçekte çalışan modeli review --model bildirir
         REC="?"; WHY="$WHY; gerçekte çalışan modeli review --model ile yaz"

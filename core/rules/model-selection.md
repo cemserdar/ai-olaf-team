@@ -5,7 +5,10 @@ Amaç: işi yapabilen en ucuz modeli kullanmak, review'da çok hata çıkaran mo
 1. **Göreve başlatmadan önce:** `.olaf/scripts/olaf-model.sh pick TASK-07 --agent backend --level normal`
    - `easy`: tek dosyalık, kalıbı belli iş. `normal`: varsayılan. `hard`: birden çok modülü, eşzamanlılığı, para/yetki/veri taşımayı etkileyen iş.
    - Satırın ilk sözcüğü modeldir. Claude Code'da alt ajanı bu adla (`model: sonnet` gibi) başlat; satır "elle seçili" diyorsa model parametresi verme.
-   - Alt ajana model verilemeyen araçta iş ana modelle yürür; "kullanma" listesindeki model seçiliyse kullanıcıya değiştirmesini öner.
+   - Gemini CLI, Cursor, Copilot ve Codex'te `pick` modeli `olaf-<ajan>` dosyasına yazar: hemen ardından o alt ajanı başlat. Araç başlatırken model seçtiriyorsa aynı adı ver.
+   - Birden çok araç kuruluysa şu an çalıştığın aracı yaz: `--ide claude|gemini|cursor|copilot|codex`.
+   - Araç başka bir modelle çalıştığını gösterirse (plan, yönetici kısıtı, maliyet sınırı) review'da `--model <gerçek ad>` ver ve kullanıcıya söyle.
+   - Alt ajana model verilemeyen araçta (Antigravity, Cline) iş ana modelle yürür; "kullanma" listesindeki model seçiliyse kullanıcıya değiştirmesini öner.
 2. **Her review'den sonra, bulgu çıkmasa da:** `olaf-model.sh review TASK-07 --high 1 --medium 2 --low 0 --note "yetki kontrolü eksik"`
    - Aynı bulguyu birden çok inceleyen yazdıysa bir kez say. `high`: kritik/yüksek (P0-P1), `medium`: orta, `low`: düşük ya da üslup.
    - Yalnızca o görevin getirdiği hataları say; eskiden beri var olan sorunlar modele yazılmaz.
