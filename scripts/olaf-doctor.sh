@@ -197,6 +197,10 @@ else
                 if [[ ! "$val" =~ ^[0-9]+$ ]] || (( 10#$val < 1 || 10#$val > 100 )); then
                     err ".olaf/config: budget.warn 1-100 arası olmalı: '$val'"; CONFIG_BAD=$((CONFIG_BAD + 1)); continue
                 fi ;;
+            build.hide)
+                if [[ "$val" != on && "$val" != off ]]; then
+                    err ".olaf/config: build.hide '$val' olamaz (on veya off)"; CONFIG_BAD=$((CONFIG_BAD + 1)); continue
+                fi ;;
             *)
                 warn ".olaf/config: bilinmeyen ayar '$key' (yazım hatası olabilir; Olaf bu satırı kullanmaz)"; mark manual ;;
         esac
@@ -327,6 +331,20 @@ if [[ -d .git ]] && command -v git >/dev/null 2>&1; then
     TRACKED="$(git ls-files -- .olaf 2>/dev/null | head -n 50)"
     if [[ -n "$TRACKED" ]]; then
         err "$(printf '%s\n' "$TRACKED" | wc -l | tr -d ' ') .olaf dosyası git takibinde (commit'e girer; --fix takipten çıkarır, ardından commit edin)"; mark init
+    fi
+fi
+
+# --- Build çıktıları (Docker imajı, npm paketi)
+if [[ -f "$O/scripts/olaf-build-hide.sh" ]]; then
+    BUILD_BAD="$(bash "$O/scripts/olaf-build-hide.sh" --check 2>/dev/null)"
+    BUILD_FILES="$(sed -n 's/^eksik //p' <<< "$BUILD_BAD" | paste -sd ' ' -)"
+    if [[ -n "$BUILD_FILES" ]]; then
+        warn "Olaf dosyaları build çıktısına girebilir: $BUILD_FILES güncel değil"; mark init
+    else
+        ok "Olaf build çıktılarından gizli"
+    fi
+    if grep -qx npm <<< "$BUILD_BAD"; then
+        warn "npm paketi kökteki Olaf dosyalarını alır: package.json içine \"files\" listesi veya \"private\": true ekleyin"; mark manual
     fi
 fi
 

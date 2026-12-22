@@ -983,7 +983,7 @@ foreach ($wf in $centralWorkflows) {
 $olafScriptsDir = Join-Path $olafDir "scripts"
 New-Item -ItemType Directory -Force -Path $olafScriptsDir | Out-Null
 foreach ($s in @("olaf-worktree.ps1", "olaf-worktree.sh", "olaf-query-memory.ps1", "olaf-query-memory.sh", "olaf-token-report.ps1", "olaf-token-report.sh", "olaf-status.ps1", "olaf-status.sh", "olaf-doctor.ps1", "olaf-doctor.sh", "olaf-pre-commit-guard.sh",
-                  "olaf-board.sh", "olaf-board.ps1", "olaf-budget.sh", "olaf-budget.ps1", "olaf-knowledge.sh", "olaf-knowledge.ps1", "olaf-stats.sh", "olaf-stats.ps1", "olaf-spec.sh", "olaf-spec.ps1")) {
+                  "olaf-board.sh", "olaf-board.ps1", "olaf-budget.sh", "olaf-budget.ps1", "olaf-knowledge.sh", "olaf-knowledge.ps1", "olaf-stats.sh", "olaf-stats.ps1", "olaf-spec.sh", "olaf-spec.ps1", "olaf-build-hide.sh")) {
     $src = Join-Path $olafCentralDir "scripts\$s"
     if (Test-Path -LiteralPath $src) {
         Copy-Item -LiteralPath $src -Destination (Join-Path $olafScriptsDir $s) -Force
@@ -1592,10 +1592,33 @@ fi
 '@
         Set-HookBlock $postCommitFile "AI OLAF TEAM POST-COMMIT SYNC" $postCommitSync
         Write-Host "$cGreen✓ post-commit kancası hazır.$cReset"
+
+        # 3) POST-CHECKOUT / POST-MERGE: git .dockerignore gibi bir dosyayı yeniden yazdıysa Olaf bloğunu geri koyar
+        $buildSync = @'
+# >>> AI OLAF TEAM BUILD HIDE >>>
+if [ -f ".olaf/scripts/olaf-build-hide.sh" ]; then
+    bash ".olaf/scripts/olaf-build-hide.sh" --quiet >/dev/null 2>&1 || true
+fi
+# <<< AI OLAF TEAM BUILD HIDE <<<
+'@
+        Set-HookBlock (Join-Path $hooksDir "post-checkout") "AI OLAF TEAM BUILD HIDE" $buildSync
+        Set-HookBlock (Join-Path $hooksDir "post-merge") "AI OLAF TEAM BUILD HIDE" $buildSync
     } catch {
         # Hook yazılamazsa süreci durdurma
     }
 }
+
+# 10b. BUILD GİZLEME (Docker imajı, npm paketi vb.; ayrıntı: scripts/olaf-build-hide.sh)
+# Betik git'in kendi bash'i ile çalışır (Windows'ta ayrıca bash gerekmez)
+Write-Host "`n$cBlue📦 Olaf build çıktılarından gizleniyor...$cReset"
+$buildHideOk = $false
+if (Get-Command git -ErrorAction SilentlyContinue) {
+    try {
+        git -c "alias.olaf-build-hide=!bash .olaf/scripts/olaf-build-hide.sh" olaf-build-hide 2>$null | ForEach-Object { Write-Host $_ }
+        $buildHideOk = $LASTEXITCODE -eq 0
+    } catch {}
+}
+if (-not $buildHideOk) { Write-Host "$cYellow   ⚠️  Build gizleme tamamlanamadı.$cReset" }
 
 # 10a. SÜRÜM VE DOSYA ÖZETİ (olaf-status ve olaf-update elle yapılan değişiklikleri buradan anlar)
 $newRels = New-Object System.Collections.Generic.List[string]

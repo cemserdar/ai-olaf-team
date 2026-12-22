@@ -4,3 +4,4 @@ AI Olaf Team'in tüm dosyaları tek bir klasörde, `.olaf/` altında durur (kura
 - **Asla commit edilmez:** Hiçbir ajan veya otomasyon `.olaf/` klasörünü veya `.olaf/managed-paths` içindeki köprü dosyalarını stage veya commit edemez.
 - **Yalnızca proje kodları:** Projenin gerçek kaynak kodları, konfigürasyonları, testleri ve mimari dosyaları commit edilir.
 - `.olaf/.gitignore`, `.git/info/exclude` ve `pre-commit` kancası bu izolasyonu korur. Projenin kendi `.gitignore` dosyasına dokunulmaz. Kanca bir Olaf dosyasını stage'den çıkardıysa bunu kullanıcıya hata olarak değil bilgi olarak bildir.
+- **Build:** `.dockerignore` gibi dosyalardaki `AI OLAF TEAM - BUILD` bloğu Olaf'ı imajdan ve paketten gizler; `olaf-build-hide.sh` yönetir, commit'e girmez. Bloğa dokunma, kendi satırlarını üstüne yaz.

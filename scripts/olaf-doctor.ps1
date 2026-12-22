@@ -226,6 +226,10 @@ if (-not (Test-Path -LiteralPath $configFile)) {
             if (-not ($val -match '^[0-9]+$') -or [int64]$val -lt 1 -or [int64]$val -gt 100) {
                 Err ".olaf/config: budget.warn 1-100 arası olmalı: '$val'"; $configBad++; $keep = $false
             }
+        } elseif ($key -eq "build.hide") {
+            if ($val -cne "on" -and $val -cne "off") {
+                Err ".olaf/config: build.hide '$val' olamaz (on veya off)"; $configBad++; $keep = $false
+            }
         } else {
             Warn ".olaf/config: bilinmeyen ayar '$key' (yazım hatası olabilir; Olaf bu satırı kullanmaz)"; Mark "manual"
         }
@@ -363,6 +367,17 @@ if ((Test-Path -LiteralPath ".git" -PathType Container) -and $hasGit) {
     }
     $tracked = @(git ls-files -- .olaf 2>$null | Select-Object -First 50)
     if ($tracked.Count -gt 0) { Err "$($tracked.Count) .olaf dosyası git takibinde (commit'e girer; --fix takipten çıkarır, ardından commit edin)"; Mark "init" }
+}
+
+# --- Build çıktıları (Docker imajı, npm paketi)
+if ((Test-Path -LiteralPath (Join-Path $o "scripts/olaf-build-hide.sh")) -and $hasGit) {
+    $buildBad = @(git -c "alias.olaf-build-hide=!bash .olaf/scripts/olaf-build-hide.sh" olaf-build-hide --check 2>$null)
+    $buildFiles = @($buildBad | Where-Object { $_ -like "eksik *" } | ForEach-Object { $_.Substring(6) }) -join " "
+    if ($buildFiles) { Warn "Olaf dosyaları build çıktısına girebilir: $buildFiles güncel değil"; Mark "init" }
+    else { Ok "Olaf build çıktılarından gizli" }
+    if ($buildBad -contains "npm") {
+        Warn "npm paketi kökteki Olaf dosyalarını alır: package.json içine `"files`" listesi veya `"private`": true ekleyin"; Mark "manual"
+    }
 }
 
 # --- Yarım kalmış kilit ve geçici dosyalar
