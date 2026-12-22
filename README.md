@@ -528,13 +528,15 @@ AI Olaf Team, projelerinize yardımcı olmak için bağlanan **"Hayalet Bir Müh
    | Durum | Ne olur |
    |---|---|
    | Dockerfile var, `.dockerignore` yok | `.dockerignore` oluşturulur ve git'ten gizlenir. İçine kendi satırınızı eklerseniz sonraki commit denemesinde normal bir proje dosyası olarak görünür. |
-   | `.dockerignore` zaten var | Sonuna Olaf bloğu eklenir. Yerel bir git filtresi (`.git/olaf-build.gitconfig`) bloğu `git diff`, `git status` ve commit'lerden ayıklar; repodaki dosya değişmez. |
+   | `.dockerignore` zaten var | Sonuna Olaf bloğu eklenir. Yerel bir git filtresi (`.git/build-local.gitconfig`) bloğu `git diff`, `git status` ve commit'lerden ayıklar; repodaki dosya değişmez. |
    | `<ad>.dockerignore`, `.containerignore`, `.npmignore`, `.vscodeignore`, `.gcloudignore`, `.vercelignore`, `.ebignore`, `.cfignore`, `.funcignore` var | Aynı blok eklenir. Bu dosyalar yoksa oluşturulmaz. |
-   | npm paketi, `files` listesi ve `.npmignore` yok | Yalnızca uyarı verilir: `package.json` içine `files` ekleyin. (`.npmignore` oluşturmak `.gitignore` kurallarınızı devre dışı bırakırdı.) |
+   | npm paketi, `files` listesi ve `.npmignore` yok | npm bu durumda `.gitignore` dosyasını okur. Blok oraya eklenir ve git'ten gizlenir; repodaki `.gitignore` değişmez. |
+   | `.git` klasörü imaja kopyalanıyor | Olaf'ın `.git` içindeki kancaları ve ayarları da aynı blokla dışarıda kalır. |
+   | Bir betik klasörü doğrudan kopyalıyor (`cp -r . dist`) | Çıktı klasöründeki (`dist`, `build`, `out`, `public` vb. ya da git'in yok saydığı) Olaf kopyası silinir: her commit'te, dal değişiminde, `olaf-init`/`olaf-update` ile ve ajanlar build çalıştırdığında. |
 
    - Dockerfile sonradan eklenirse ilk commit'te, dal değiştirince veya `git pull` sonrasında kendiliğinden güncellenir. Hemen uygulamak için: `bash .olaf/scripts/olaf-build-hide.sh`
    - Kapatmak için `.olaf/config` içine `build.hide=off` yazıp `olaf-update` çalıştırın; dosyalar eski hâline döner.
-   - **Sınırlar:** `.git` klasörünü de kopyalayan bir imajda Olaf'ın git kancaları görünür; `.dockerignore` dosyanıza `.git` ekleyin. Kendi `AGENTS.md` dosyanızın sonuna eklenen Olaf bloğu gizlenmez. Klasörü yoksayma dosyası okumadan kopyalayan özel betikleriniz (`cp -r . dist` gibi) kapsam dışıdır. Olaf bir deponun alt klasörüne kuruluysa bu adım atlanır.
+   - **Sınırlar:** Klasörü tek adımda arşivleyen veya sunucuya gönderen kendi betiğiniz (`zip -r paket.zip .`, `rsync . sunucu:`) araya girilemeden biter; `olaf-doctor` bu satırları dosya ve satır numarasıyla gösterir, `.olaf` ve köprü dosyalarını orada hariç tutun. `.npmignore` imaja girerse içindeki Olaf satırları görünür. `.git` imaja giriyorsa imajda `git describe --dirty` sonucu `dirty` olur. Kendi `AGENTS.md` dosyanızın sonuna eklenen Olaf bloğu gizlenmez. Olaf bir deponun alt klasörüne kuruluysa bu adım atlanır.
 
 #### 🧪 Canlı Pre-Commit & Ghost Modu Testi:
 Mevcut hook'ların korunduğunu ve lint hatası anında commit'in durduğunu kendiniz test etmek için:

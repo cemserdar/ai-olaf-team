@@ -374,10 +374,13 @@ if ((Test-Path -LiteralPath (Join-Path $o "scripts/olaf-build-hide.sh")) -and $h
     $buildBad = @(git -c "alias.olaf-build-hide=!bash .olaf/scripts/olaf-build-hide.sh" olaf-build-hide --check 2>$null)
     $buildFiles = @($buildBad | Where-Object { $_ -like "eksik *" } | ForEach-Object { $_.Substring(6) }) -join " "
     if ($buildFiles) { Warn "Olaf dosyaları build çıktısına girebilir: $buildFiles güncel değil"; Mark "init" }
-    else { Ok "Olaf build çıktılarından gizli" }
-    if ($buildBad -contains "npm") {
-        Warn "npm paketi kökteki Olaf dosyalarını alır: package.json içine `"files`" listesi veya `"private`": true ekleyin"; Mark "manual"
-    }
+    elseif ($buildBad.Count -eq 0) { Ok "Olaf build çıktılarından gizli" }
+    $buildClean = @($buildBad | Where-Object { $_ -like "temizle *" } | ForEach-Object { $_.Substring(8) }) -join " "
+    $buildCopy = @($buildBad | Where-Object { $_ -like "kopya *" } | ForEach-Object { $_.Substring(6) }) -join " "
+    $buildScript = @($buildBad | Where-Object { $_ -like "betik *" } | ForEach-Object { $_.Substring(6) }) -join " "
+    if ($buildClean) { Warn "Build çıktısına kopyalanmış Olaf dosyaları var: $buildClean"; Mark "init" }
+    if ($buildCopy) { Warn "Olaf'ın kopyası var, build çıktısı olduğu anlaşılamadı: $buildCopy"; Mark "manual" }
+    if ($buildScript) { Warn "Proje klasörünü toptan kopyalayan betik: $buildScript (.olaf ve köprü dosyalarını hariç tutun)"; Mark "manual" }
 }
 
 # --- Yarım kalmış kilit ve geçici dosyalar

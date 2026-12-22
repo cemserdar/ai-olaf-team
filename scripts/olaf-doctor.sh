@@ -340,12 +340,15 @@ if [[ -f "$O/scripts/olaf-build-hide.sh" ]]; then
     BUILD_FILES="$(sed -n 's/^eksik //p' <<< "$BUILD_BAD" | paste -sd ' ' -)"
     if [[ -n "$BUILD_FILES" ]]; then
         warn "Olaf dosyaları build çıktısına girebilir: $BUILD_FILES güncel değil"; mark init
-    else
+    elif [[ -z "$BUILD_BAD" ]]; then
         ok "Olaf build çıktılarından gizli"
     fi
-    if grep -qx npm <<< "$BUILD_BAD"; then
-        warn "npm paketi kökteki Olaf dosyalarını alır: package.json içine \"files\" listesi veya \"private\": true ekleyin"; mark manual
-    fi
+    BUILD_CLEAN="$(sed -n 's/^temizle //p' <<< "$BUILD_BAD" | paste -sd ' ' -)"
+    BUILD_COPY="$(sed -n 's/^kopya //p' <<< "$BUILD_BAD" | paste -sd ' ' -)"
+    BUILD_SCRIPT="$(sed -n 's/^betik //p' <<< "$BUILD_BAD" | paste -sd ' ' -)"
+    if [[ -n "$BUILD_CLEAN" ]]; then warn "Build çıktısına kopyalanmış Olaf dosyaları var: $BUILD_CLEAN"; mark init; fi
+    if [[ -n "$BUILD_COPY" ]]; then warn "Olaf'ın kopyası var, build çıktısı olduğu anlaşılamadı: $BUILD_COPY"; mark manual; fi
+    if [[ -n "$BUILD_SCRIPT" ]]; then warn "Proje klasörünü toptan kopyalayan betik: $BUILD_SCRIPT (.olaf ve köprü dosyalarını hariç tutun)"; mark manual; fi
 fi
 
 # --- Yarım kalmış kilit ve geçici dosyalar

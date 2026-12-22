@@ -12,8 +12,9 @@
 # olaf-init, pre-commit, post-checkout ve post-merge kancaları çağırır.
 #
 # Kullanım (proje kökünde):
-#   olaf-build-hide.sh [--quiet]   Gizle / güncelle
-#   olaf-build-hide.sh --check     Yalnızca denetle: her sorun için "eksik <dosya>" veya "npm" basar
+#   olaf-build-hide.sh [--quiet]   Gizle / güncelle; çıktı klasörlerine (dist/ vb.) kopyalanmış Olaf dosyalarını sil
+#   olaf-build-hide.sh --check     Yalnızca denetle. Her sorun için bir satır: "eksik <dosya>", "temizle <klasör>"
+#                                  (çıktı klasöründe Olaf kopyası), "kopya <klasör>", "betik <dosya:satır>"
 #   olaf-build-hide.sh --remove    Eklenen her şeyi geri al
 # Kapatmak için .olaf/config içine: build.hide=off
 # ==============================================================================
@@ -40,7 +41,7 @@ BEGIN="# >>> AI OLAF TEAM - BUILD (yerel, olaf-init yonetir) >>>"
 BEGIN_NONL="# >>> AI OLAF TEAM - BUILD+ (yerel, olaf-init yonetir) >>>"   # özgün dosyanın sonunda satır sonu yoktu
 END="# <<< AI OLAF TEAM - BUILD <<<"
 PATHS_FILE=.olaf/build-paths      # Olaf'ın kendi oluşturduğu yoksayma dosyaları
-GIT_CONF=olaf-build.gitconfig     # .git/ içinde; .git/config bunu include.path ile okur
+GIT_CONF=build-local.gitconfig     # .git/ içinde; .git/config bunu include.path ile okur (adında Olaf geçmez, .git/config imaja girebilir)
 
 # Olaf bloğunu çıkarır, kalan her baytı korur (sondaki eksik satır sonu dahil). Girdinin sonuna
 # "x" satırı eklenmiş gelir. Sonu olmayan blokta yalnızca başlık satırı düşer: kullanıcının satırları kaybolmaz.
@@ -71,7 +72,9 @@ HAS_DOCKERFILE=false
 # --- Hedefler: kökteki yoksayma dosyaları ve Dockerfile'a özel <ad>.dockerignore dosyaları
 targets() {
     local f
-    # .npmignore ve .gcloudignore yoksa OLUŞTURULMAZ: varlıkları .gitignore kurallarını devre dışı bırakır
+    # .npmignore ve .gcloudignore yoksa OLUŞTURULMAZ: varlıkları .gitignore kurallarını devre dışı bırakır.
+    # npm .npmignore yoksa .gitignore'u okur; blok oraya yazılır (repodaki .gitignore değişmez)
+    if npm_exposed; then echo .gitignore; fi
     for f in .containerignore .npmignore .vscodeignore .gcloudignore .vercelignore .ebignore .cfignore .funcignore; do
         [ -f "$f" ] && echo "$f"
     done
@@ -101,6 +104,8 @@ hidden_paths() {
     done
 }
 hidden_paths | LC_ALL=C sort -u > "$TMP/paths"
+# .git klasörü kopyalanırsa Olaf'ın orada bıraktığı dosyalar
+GIT_TRACES=(hooks/pre-commit hooks/post-commit hooks/post-checkout hooks/post-merge info/exclude info/attributes "$GIT_CONF" worktrees)
 
 # desired <dosya> : dosyanın olması gereken hâlini basar
 desired() {
@@ -112,9 +117,15 @@ desired() {
     if [ -s "$TMP/base" ] && [ -n "$(tail -c 1 "$TMP/base")" ]; then echo; begin="$BEGIN_NONL"; fi
     echo "$begin"
     sed "s|^|$slash|" "$TMP/paths"
-    # Yoksayma dosyasının kendisi de Olaf'ın adını taşır. .git imaja giriyorsa izlenen dosyayı
-    # gizleme: imajdaki "git describe --dirty" sonucu değişirdi.
-    if ! is_tracked "$f" || grep -qE '^(\*\*/|/)?\.git/?[[:space:]]*$' "$TMP/base"; then echo "$slash$f"; fi
+    if $IN_GIT; then printf "$slash.git/%s\n" "${GIT_TRACES[@]}"; fi
+    # Blok taşıyan yoksayma dosyaları da Olaf'ın adını taşır. .gitignore'a yazılırsa kullanıcının henüz
+    # eklemediği dosyayı git'ten gizlerdi: orada yalnızca izlenen veya Olaf'ın oluşturduğu dosyalar.
+    # .npmignore hiç gizlenmez: eksikliği, paketi imajın içinde yayınlayan projede gizli dosyaları sızdırırdı.
+    while IFS= read -r t; do
+        [ "$t" = .npmignore ] && continue
+        if [ "$f" = .gitignore ] && { [ "$t" = .gitignore ] || { [ -f "$t" ] && ! is_tracked "$t" && ! only_olaf "$t"; }; }; then continue; fi
+        echo "$slash$t"
+    done < "$TMP/targets"
     echo "$END"
 }
 # Zorla stage edilmiş ama hiç commit edilmemiş Olaf dosyası da Olaf'ındır (kanca onu geri çıkarır)
@@ -127,13 +138,78 @@ npm_exposed() {
 }
 
 targets | grep -v '[[:space:]"\\]' > "$TMP/targets"
+# Artık hedef olmayan .gitignore'da (ör. package.json'a "files" eklendi) blok kaldıysa çıkarılır
+STALE_GITIGNORE=false
+if [ -f .gitignore ] && ! grep -qx .gitignore "$TMP/targets" && grep -q '^# >>> AI OLAF TEAM - BUILD' .gitignore; then STALE_GITIGNORE=true; fi
+
+# --- Klasörü doğrudan kopyalayan betikler ("cp -r . dist") yoksayma dosyası okumaz: kopyayı bul
+list_dirs() {
+    {
+        # Aynı kurulumun kopyası: installed_at aynıdır (alt projedeki ayrı bir Olaf kurulumunda farklıdır)
+        id="$(grep '^installed_at=' .olaf/version 2>/dev/null)"
+        [ -n "$id" ] && find . -maxdepth 6 \( -name node_modules -o -name .git -o -path ./.olaf \) -prune -o -type d -name .olaf -print -prune 2>/dev/null |
+            while IFS= read -r d; do grep -qxF "$id" "$d/version" 2>/dev/null && dirname "$d"; done
+        # Yalnızca görünür dosyalar kopyalanmışsa ("cp -r ./* dist")
+        for m in AGENTS.md CLAUDE.md GEMINI.md; do
+            grep -qx "$m" .olaf/managed-paths 2>/dev/null || continue
+            find . -maxdepth 6 \( -name node_modules -o -name .git -o -name .olaf \) -prune -o -type f -name "$m" ! -path "./$m" -print 2>/dev/null |
+                while IFS= read -r c; do cmp -s "$m" "$c" && dirname "$c"; done
+        done
+    } | sed 's|^\./||' | LC_ALL=C sort -u
+}
+# Yalnızca build çıktısı olan klasör temizlenir; elle alınmış bir yedekteki hafızaya dokunulmaz
+is_output() {
+    [ -f "$1/.git" ] && return 1     # bağlı git worktree'si
+    case "/$1/" in
+        */dist/*|*/build/*|*/out/*|*/output/*|*/publish/*|*/release/*|*/public/*|*/www/*|*/_site/*|*/target/*|*/bin/*|*/deploy/*|*/package/*) return 0 ;;
+    esac
+    $IN_GIT && [ ! -e "$1/.git" ] && git check-ignore -q -- "$1" 2>/dev/null
+}
+# clean_copy <klasör> : Olaf kopyasını siler, projenin dosyalarına dokunmaz. Klasöre girilir ve yalnızca
+# "./" ile başlayan yollar silinir: boş bir değişken bile proje kökünü ya da / dizinini hedefleyemez.
+clean_copy() (
+    root="$(pwd -P)"
+    cd -- "$1" 2>/dev/null || exit 0
+    case "$(pwd -P)" in "$root"/?*) ;; *) exit 0 ;; esac
+    rm -rf ./.olaf
+    if [ -f "$TMP/managed" ]; then
+        while IFS= read -r p; do
+            cmp -s "$root/$p" "./$p" || continue
+            rm -f "./$p"
+            while p="$(dirname "$p")" && [ "$p" != . ]; do rmdir "./$p" 2>/dev/null || break; done
+        done < "$TMP/managed"
+    fi
+    for p in CLAUDE.local.md .claude/settings.local.json; do
+        if grep -qx "$p" "$TMP/paths" && cmp -s "$root/$p" "./$p"; then rm -f "./$p"; fi
+    done
+    if [ -d ./.git ]; then
+        for p in "${GIT_TRACES[@]}"; do [ "$p" = worktrees ] || rm -f "./.git/$p"; done
+        rm -rf ./.git/worktrees
+    fi
+    { cat "$TMP/targets"; echo .gitignore; } | while IFS= read -r p; do
+        grep -qs '^# >>> AI OLAF TEAM - BUILD' "./$p" || continue
+        strip_block < "./$p" > "$TMP/copy"
+        if [ -s "$TMP/copy" ]; then cat "$TMP/copy" > "./$p"; else rm -f "./$p"; fi
+    done
+)
+# Proje kökünü toptan kopyalayan veya arşivleyen satırlar
+copy_scripts() {
+    find_project \( -name package.json -o -name Makefile -o -name makefile -o -name justfile -o -name 'Taskfile.y*ml' -o -name '*.sh' -o -name '*.ps1' -o -name '*.bat' -o -name '*.cmd' \) |
+        while IFS= read -r f; do
+            case "$f" in */*) is_output "$(dirname "$f")" && continue ;; esac
+            grep -nE '(^|[^[:alnum:]_-])(cp +-[a-zA-Z]*[rRa][a-zA-Z]*( +-[^ ]+)* +\.(/\.?|/?\*)? |rsync +([^|;&]* )?\./? |zip +-[a-zA-Z]*r[a-zA-Z]* +[^ ]+ +\.(/?\*|/)?([" ;&]|$)|tar +[^|;&]* \.(/?\*|/)?([" ;&]|$)|(Copy-Item|Compress-Archive) +(-(Path|LiteralPath) +)?["'"'"']?(\.|\*|\.[\\/]\*?)["'"'"']? |(xcopy|robocopy) +\.[\\/]? )' "$f" 2>/dev/null |
+                grep -v -e olaf -e ' -C ' | sed -e 's/:.*//' -e "s|^|$f:|"
+        done
+}
 
 if [ "$MODE" = check ]; then
     while IFS= read -r f; do
         desired "$f" > "$TMP/new"
         cmp -s "$TMP/new" "$f" || echo "eksik $f"
     done < "$TMP/targets"
-    npm_exposed && echo "npm"
+    $STALE_GITIGNORE && echo "eksik .gitignore"
+    list_dirs | while IFS= read -r d; do if is_output "$d"; then echo "temizle $d"; else echo "kopya $d"; fi; done
+    copy_scripts | sed 's/^/betik /'
     exit 0
 fi
 
@@ -155,12 +231,12 @@ set_block() {
 if $IN_GIT && [ "$MODE" = apply ] && [ -s "$TMP/targets" ]; then
     {
         echo '# AI Olaf Team: yoksayma dosyalarindaki yerel Olaf blogunu commit ve diff disinda tutar'
-        echo '[filter "olaf-build"]'
+        echo '[filter "build-local"]'
         printf '\tclean = "%s"\n' "$(printf '%s' "(cat; echo x) | LC_ALL=C awk '$STRIP'" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')"
     } > "$TMP/conf"
     write_if_changed "$TMP/conf" ".git/$GIT_CONF"
     git config --local --get-all include.path 2>/dev/null | grep -qxF "$GIT_CONF" || git config --local --add include.path "$GIT_CONF"
-    sed -e 's|^|/|' -e 's|$| filter=olaf-build|' "$TMP/targets" > "$TMP/attr"
+    sed -e 's|^|/|' -e 's|$| filter=build-local|' "$TMP/targets" > "$TMP/attr"
     set_block .git/info/attributes "$TMP/attr"
 fi
 
@@ -186,6 +262,18 @@ while IFS= read -r f; do
     if only_olaf "$f"; then echo "$f" >> "$TMP/created"; fi
 done < "$TMP/targets"
 
+if $STALE_GITIGNORE; then
+    if only_olaf .gitignore; then rm -f ./.gitignore; else
+        strip_block < .gitignore > "$TMP/new"; cat "$TMP/new" > .gitignore
+        is_tracked .gitignore && [ "$(git hash-object -- .gitignore)" = "$(git rev-parse -q --verify :.gitignore)" ] && git update-index -- .gitignore 2>/dev/null
+    fi
+fi
+list_dirs > "$TMP/copies"
+while IFS= read -r d; do
+    if is_output "$d"; then clean_copy "$d"; say "✓ $d/ içine kopyalanmış Olaf dosyaları silindi."
+    else say "   ⚠️  $d/ içinde Olaf'ın bir kopyası var; build çıktısı olduğu anlaşılamadı, silinmedi."; fi
+done < "$TMP/copies"
+
 # --- 3) Olaf'ın oluşturduğu dosyaları git'ten gizle; geri alma
 if [ "$MODE" = apply ] && [ -f "$PATHS_FILE" ]; then
     while IFS= read -r f; do
@@ -202,7 +290,7 @@ if $IN_GIT; then
         : > "$TMP/none"
         set_block .git/info/attributes "$TMP/none"
         [ -s .git/info/attributes ] || rm -f -- .git/info/attributes
-        git config --local --unset-all include.path '^olaf-build\.gitconfig$' 2>/dev/null || true
+        git config --local --unset-all include.path '^build-local\.gitconfig$' 2>/dev/null || true
         rm -f -- ".git/$GIT_CONF"
     fi
 fi
@@ -211,13 +299,9 @@ fi
 if [ "$MODE" = remove ]; then say "✓ Build gizleme kapalı: Olaf satırları yoksayma dosyalarından kaldırıldı."; exit 0; fi
 if [ "$COUNT" -gt 0 ]; then
     say "✓ Olaf build çıktılarından gizlendi: $(tr '\n' ' ' < "$TMP/targets")(git'te görünmez)"
-    if $IN_GIT && $HAS_DOCKERFILE && ! grep -qE '^(\*\*/|/)?\.git/?[[:space:]]*$' .dockerignore 2>/dev/null; then
-        say "   ⚠️  .dockerignore içinde .git yok: build .git klasörünü de kopyalıyorsa Olaf'ın kancaları orada görünür. .dockerignore dosyanıza .git satırı ekleyin."
-    fi
 else
     say "✓ Olaf'ı alabilecek bir build dosyası (Dockerfile, .npmignore vb.) yok."
 fi
-if npm_exposed; then
-    say "   ⚠️  npm paketi: package.json içinde \"files\" listesi yok; npm publish kökteki Olaf dosyalarını (ör. AGENTS.md) alır. \"files\" ekleyin veya yayınlanmayacaksa \"private\": true yazın."
-fi
+SCRIPTS="$(copy_scripts | tr '\n' ' ')"
+[ -z "$SCRIPTS" ] || say "   ⚠️  Proje klasörünü toptan kopyalayan betik: ${SCRIPTS}(çıktıdaki Olaf dosyalarını bu komut siler; arşive veya sunucuya giden kopyayı silemez)"
 exit 0

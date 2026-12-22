@@ -70,7 +70,7 @@ for impl in "${IMPLS[@]}"; do
     check "zorla eklenen Olaf .dockerignore commit'e girmiyor" '! git ls-files | grep -q dockerignore && clean_status'
     printf 'node_modules\n' >> .dockerignore; git commit -q --allow-empty -m tetik > "$WORK/out.log" 2>&1
     check "kullanıcı satırı eklenince dosya git'te görünür" 'grep -q "kendi satırlarınızı" "$WORK/out.log" && [ "$(git status --porcelain)" = "?? .dockerignore" ]'
-    git add .dockerignore; git commit -qm ignore > /dev/null 2>&1
+    sleep 1; git add .dockerignore; git commit -qm ignore > /dev/null 2>&1
     check "commit'te yalnızca kullanıcının satırı var" '[ "$(git show HEAD:.dockerignore)" = "node_modules" ] && grep -qx "/.olaf" .dockerignore && clean_status'
 
     echo "== [$impl] B. İzlenen .dockerignore =="
@@ -105,7 +105,7 @@ for impl in "${IMPLS[@]}"; do
     run_init "$impl" --profile minimal; check "CRLF dosyada durum temiz" 'grep -q "/.olaf" .dockerignore && clean_status'
     echo "build.hide=off" >> .olaf/config; run_init "$impl"
     check "build.hide=off: özgün dosya bayt bayt geri geldi" 'cmp -s .dockerignore "$WORK/orj" && clean_status'
-    check "git ayarlarında iz kalmadı" '! git config --get-regexp "olaf|include" && [ ! -e .git/olaf-build.gitconfig ] && ! grep -qs olaf-build .git/info/attributes'
+    check "git ayarlarında iz kalmadı" '! git config --get-regexp "olaf|include" && [ ! -e .git/build-local.gitconfig ] && ! grep -qs build-local .git/info/attributes'
     check "doctor ayarı tanıyor" '! run_doctor "$impl" | grep -q "build.hide"'
     new_repo "d-$impl"; commit_all ilk; run_init "$impl" --profile minimal
     check "Dockerfile yokken dosya oluşmuyor" '[ ! -e .dockerignore ] && clean_status'
@@ -115,13 +115,36 @@ for impl in "${IMPLS[@]}"; do
     echo "== [$impl] D. npm paketi =="
     new_repo "n-$impl"; echo '{"name":"demo","version":"1.0.0"}' > package.json; commit_all ilk
     run_init "$impl" --profile minimal --ide agents,claude
-    check "files/.npmignore yoksa uyarı" 'grep -q "npm paketi" "$WORK/init.log" && run_doctor "$impl" | grep -q "UYARI.*npm paketi"'
-    echo "gizli" > .npmignore; hide > /dev/null
-    check ".npmignore varsa uyarı yok" '! run_doctor "$impl" | grep -q "npm paketi"'
-    if command -v npm >/dev/null 2>&1; then
-        packed="$(npm pack --dry-run --json 2>/dev/null)"
-        check "gerçek npm paketinde Olaf yok" 'echo "$packed" | grep -q "src/app.txt" && ! echo "$packed" | grep -qi "olaf\|AGENTS\|CLAUDE"'
+    check ".gitignore oluştu, git'te görünmüyor" 'grep -qx "/AGENTS.md" .gitignore && clean_status'
+    npm_clean() { packed="$(npm pack --dry-run --json 2>/dev/null)"; echo "$packed" | grep -q "src/app.txt" && ! echo "$packed" | grep -qi "olaf\|AGENTS\|CLAUDE\|ignore"; }
+    if command -v npm >/dev/null 2>&1; then check "gerçek npm paketinde Olaf yok (.npmignore yok)" npm_clean; fi
+    rm ./.gitignore; echo gizli.txt > .gitignore; hide > /dev/null; sleep 1; git add .gitignore; git commit -qm gi > /dev/null 2>&1; hide > /dev/null
+    check "izlenen .gitignore repoda değişmedi" '[ "$(git show HEAD:.gitignore)" = gizli.txt ] && grep -qx "/AGENTS.md" .gitignore && clean_status'
+    echo x > yeni.dockerignore; hide > /dev/null
+    check "kullanıcının yeni dosyası git'te görünür kalıyor" '[ "$(git status --porcelain)" = "?? yeni.dockerignore" ]'; rm ./yeni.dockerignore
+    echo "{\"name\":\"demo\",\"version\":\"1.0.0\",\"files\":[\"src\"]}" > package.json; git commit -qam files > /dev/null 2>&1; hide > /dev/null
+    check "files eklenince .gitignore özgün hâline döndü" '[ "$(cat .gitignore)" = gizli.txt ] && clean_status'
+    echo "{\"name\":\"demo\",\"version\":\"1.0.0\"}" > package.json; echo gizli > .npmignore; hide > /dev/null
+    if command -v npm >/dev/null 2>&1; then check "gerçek npm paketinde Olaf yok (.npmignore var)" npm_clean; fi
+
+    echo "== [$impl] E. .git imaja giriyor, cp ile kopyalayan betikler =="
+    new_repo "e-$impl"; echo "$DF" > Dockerfile; echo tmp > .dockerignore; echo dist > .gitignore; echo '{"private":true,"scripts":{"build":"cp -r . ../x"}}' > package.json; commit_all ilk
+    run_init "$impl" --profile minimal --ide agents,claude
+    if $DOCKER; then
+        image_files > /dev/null
+        check "imajda .git var, içinde ve dışında Olaf izi yok" '[ -d "$WORK/img/.git/objects" ] && [ -f "$WORK/img/src/app.txt" ] && [ -z "$(grep -rlia olaf "$WORK/img")" ] && [ -z "$(find "$WORK/img" -iname "*olaf*")" ]'
     fi
+    cp -r . "$WORK/kp-$impl"; mkdir -p dist yedek; cp -r "$WORK/kp-$impl/." dist
+    cp -r .olaf yedek/; echo hafiza >> yedek/.olaf/memory/project-brain.md
+    d="$(run_doctor "$impl")"
+    check "doctor kopyayı ve betiği buluyor" 'echo "$d" | grep -q "UYARI.*kopyalanmış Olaf dosyaları var: dist" && echo "$d" | grep -q "UYARI.*betik: package.json:1"'
+    hide > /dev/null
+    check "dist/ temizlendi, proje dosyaları duruyor" '[ -z "$(grep -rlia olaf dist; find dist -iname "*olaf*")" ] && [ -f dist/src/app.txt ] && [ -f dist/package.json ] && [ "$(cat dist/.dockerignore)" = tmp ]'
+    check "elle alınmış yedeğe dokunulmadı" 'grep -q hafiza yedek/.olaf/memory/project-brain.md && [ -f .olaf/OLAF.md ] && [ -f AGENTS.md ]'
+    mkdir -p build; cp -r ./AGENTS.md src build/; hide > /dev/null
+    check "yalnızca görünür dosyalar kopyalanınca da temizleniyor" '[ ! -e build/AGENTS.md ] && [ -f build/src/app.txt ]'
+    mkdir -p public/alt; cp -r .olaf public/alt/; sed -i.bak "s/^installed_at=.*/installed_at=baska/" public/alt/.olaf/version; hide > /dev/null
+    check "alt projedeki ayrı Olaf kurulumuna dokunulmadı" '[ -f public/alt/.olaf/OLAF.md ]'
 done
 
 echo ""
